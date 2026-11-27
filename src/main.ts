@@ -84,6 +84,8 @@ const minimapData = Object.values(import.meta.glob('../data/build/walled/minimap
 let minimap: Minimap | null = null;
 
 const landmarkPlacements = ((cityMode && cityLandmarks) || landmarks).landmarks as unknown as LandmarkPlacement[];
+/** Landmark plots (outer rings): trees and other filler stay out. */
+const reservedRings = landmarkPlacements.flatMap((l) => l.reserved ?? []);
 const hawa = landmarkPlacements.find((l) => l.id === 'hawaMahal') as HawaMahalPlacement | undefined;
 const defaultView = (() => {
   if (!hawa) return { zoom: defaultZoom, x: 0, y: 80, rot: 0 };
@@ -459,7 +461,7 @@ async function startCity(index: CityIndex) {
     index,
     urlFor: (id) => chunkUrls[id],
     build: (id, data) => {
-      data.properties = { ...(data.properties ?? {}), boundary: index.boundary };
+      data.properties = { ...(data.properties ?? {}), boundary: index.boundary, reserved: reservedRings };
       const t0 = performance.now();
       try {
         return buildChunk(id, data);
@@ -506,7 +508,7 @@ async function start() {
     specs = houses.specs;
     scene.add(houses.group);
     scene.add(buildRoofs(houses.specs, seed));
-    scene.add(buildTrees(placeTrees(slice, seed), seed));
+    scene.add(buildTrees(placeTrees({ ...slice, properties: { ...(slice.properties ?? {}), reserved: reservedRings } }, seed), seed));
     scene.add(buildDressing(houses.specs, slice, seed));
     scene.add(buildLandmarks(landmarkPlacements, LANDMARKS));
   } catch (err) {
