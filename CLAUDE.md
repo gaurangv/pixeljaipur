@@ -34,6 +34,7 @@ A hand-built, living isometric pixel diorama of Jaipur's walled Pink City in thr
 - **Licences:** every asset gets a line in `public/assets/LICENSES.md`. The OSM and Overture attribution stays visible on the page.
 - **Info cards:** places live in `data/places.curated.json` (zone spec, Hindi name, fallback blurb). `build_slice.py` turns them into `data/build/<slice>.places.json` (zone polygons, anchor, height). Card text is fetched live from Wikipedia only when a card opens, never in `shot=1`. Remote text is set with `textContent` only. `?card=<id>` / `#z/x/y/rot/<id>` open a card.
 - **City streaming (Phase 3):** the app runs the whole walled city from `data/build/walled/` (`?slice=slice1` = old single slice). `src/world/chunks.ts` loads the 256 m chunks around the view (1 build per frame, unloads far ones). Builders' instanced batches go into city-wide `InstancePools` via `withPoolSink`, so draw calls don't grow with chunks: **never create a new geometry per call in a builder** (share module-level geometries), or every chunk opens new pools. Systems react to chunks via `System.onChunk`. Traffic: the city lane file is compact (v2: road lanes as decimetre deltas; junction connectors rebuilt in `src/actors/lanes.ts` `expandLanes`, same Bezier as the build script, keep them in sync). Pedestrian walks live in each chunk's `properties.walks` and reach the crowd through `onChunk`. The sun is on a rig that follows the view in 64 m steps.
+- **Landmarks (Phase 3):** hand-built landmarks are `LandmarkDef`s listed in `src/landmarks/index.ts` and placed by `src/landmarks/registry.ts` from `data/build/<slice>/landmarks.json`. A builder returns `Batch`es in its **local frame** (x along the facade, y up, +z out of the facade towards `facingDeg`; a placement without `anchor` = world frame). The registry moves them and, in city mode, puts them in the city `InstancePools` (owner `lm:<id>`), so box parts cost no extra draw calls. Reuse the unit shapes in `src/landmarks/shapes.ts`; each new geometry opens a pool (= a draw call). Plots come from `data/landmarks.curated.json`: `build_slice.py` clears OSM/Overture/generated buildings there, keeps lanes and walks out, and makes the plot the info-card zone (`zone: "landmark:<id>"` in `data/places.curated.json`).
 - **Building sources:** OSM first, then Overture where OSM is empty, then generated lots where both are empty. Every building has `source` and `front` (street-facing edge indices of its CCW ring).
 - **Workflow:** one phase per branch, small commit per task, plan mode before each phase. After any visual change, run `npm run shots` and look at the PNGs before calling it done.
 
@@ -54,6 +55,23 @@ Rules for every stream:
 - Use `ctx.clock` for time, `ctx.events` to talk to other streams, and `ctx.refreshShadows()` after moving the sun. Be deterministic when `ctx.shot` is true: seeded, no network, no audio.
 - Write decisions in `docs/decisions/<branch>.md`. Commit per task. **Never push.**
 - Before handing back: `npx tsc --noEmit`, `npm test`, `npm run shots` (stay within your draw-call budget; total must be at most 150), `npm run build && npm run size`. List the screenshots to review.
+
+## Worktrees (Phase 3 step 2: landmarks)
+
+Four landmark streams, each on its own branch in its own worktree, built on the landmark seam (registry, plots, palette sections). Handoff and design: `docs/phase3-landmarks.md`. Merge order: walls, palace, jantar, temples.
+
+| Stream | Branch | Owns (create/edit freely) | Draw-call budget |
+| --- | --- | --- | --- |
+| Walls & gates | `p3-walls` | `src/landmarks/walls.ts`, `gates.ts`, palette "Walls (p3-walls)" | +10 |
+| City Palace | `p3-palace` | `src/landmarks/cityPalace.ts`, palette "Palace (p3-palace)" | +10 |
+| Jantar Mantar | `p3-jantar` | `src/landmarks/jantarMantar.ts`, palette "Jantar (p3-jantar)" | +10 |
+| Temples & Isarlat | `p3-temples` | `src/landmarks/govindDevJi.ts`, `tripolia.ts`, `isarlat.ts`, palette "Temples (p3-temples)" | +10 |
+
+Rules (in addition to the Phase 2 rules above, which still apply):
+- Shared files: add your import and entry in your own blocks of `src/landmarks/index.ts`, and colours in your own palette section. You may add tests in `tests/<your landmark>.test.ts`. Nothing else shared.
+- Plots and placements are fixed by the seam. **Don't regenerate `data/build/`** (the city raw downloads aren't in a fresh worktree). If your plot, anchor or facing is wrong, compensate in your builder's constants for now, and put the corrected `data/landmarks.curated.json` entry in your hand-back. The coordinator regenerates after merging.
+- Build everything from shared module-level geometries. Never create geometry inside `build()`.
+- Check your landmark close up: `npm run shots -- --mpp 0.25 --q "x=..&y=.."` at every rotation (`--rot 0..3`), plus the normal `npm run shots`.
 
 ## Layout
 
