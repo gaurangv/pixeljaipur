@@ -1,5 +1,6 @@
-import { ConeGeometry, CylinderGeometry, Group, Matrix4, Quaternion, Vector3 } from 'three';
-import { at, Batch, buildPooled, unitBox } from '../world/instancing';
+import { at, Batch } from '../world/instancing';
+import type { LandmarkDef, LandmarkPlacement } from './registry';
+import { unitBox, unitDome, unitFinial } from './shapes';
 
 /*
  * Hawa Mahal (1799): a five-storey screen of small jharokha bays stacked into a
@@ -31,7 +32,7 @@ export const HAWA = {
   finialEvery: 3,
 } as const;
 
-export interface HawaMahalPlacement {
+export interface HawaMahalPlacement extends LandmarkPlacement {
   /** Facade centre at street level, data coords (x east, y north), metres. */
   anchor: [number, number];
   /** Direction the facade faces, degrees CCW from +x (east), data coords. */
@@ -57,10 +58,11 @@ export function layoutHawaMahal(h = HAWA): HawaMahalLayout {
   return { bays, windows: bays.length * h.windowRows * h.windowCols };
 }
 
-export function buildHawaMahal(p: HawaMahalPlacement, h = HAWA): Group {
+/** All instanced parts in the local frame (x along the facade, +z towards the street). */
+export function hawaMahalParts(h = HAWA): Batch[] {
   const { bays } = layoutHawaMahal(h);
-  const dome = new ConeGeometry(0.5, 1, 8, 1);
-  const finialGeo = new CylinderGeometry(0.06, 0.5, 1, 8, 1);
+  const dome = unitDome;
+  const finialGeo = unitFinial;
 
   const b = {
     plinth: new Batch('hm:plinth', unitBox, 'sandstone'),
@@ -119,19 +121,10 @@ export function buildHawaMahal(p: HawaMahalPlacement, h = HAWA): Group {
   const yCrown = h.plinthH + h.tierWidths.length * h.storeyH;
   b.finial.add(at(0, yCrown + 1.2, -(h.tierWidths.length - 1) * h.stepBack - 0.3, 1.2, 2.4, 1.2));
 
-  const group = new Group();
-  group.name = 'hawaMahal';
-  for (const m of buildPooled(Object.values(b), 'hawaMahal')) group.add(m);
-
-  // Place: local +z must point along `facingDeg` (data coords), world = (x, 0, -y).
-  const th = (p.facingDeg * Math.PI) / 180;
-  const phi = Math.atan2(Math.cos(th), -Math.sin(th));
-  group.applyMatrix4(
-    new Matrix4().compose(
-      new Vector3(p.anchor[0], 0, -p.anchor[1]),
-      new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), phi),
-      new Vector3(1, 1, 1),
-    ),
-  );
-  return group;
+  return Object.values(b);
 }
+
+export const hawaMahal: LandmarkDef<HawaMahalPlacement> = {
+  id: 'hawaMahal',
+  build: () => ({ batches: hawaMahalParts() }),
+};

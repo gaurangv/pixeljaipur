@@ -6,7 +6,9 @@ import { Clock, parseIST, SHOT_DEFAULT, todayAtIST } from './core/clock';
 import { EventBus } from './core/events';
 import { registerSystems } from './core/register';
 import { Systems, type WorldContext } from './core/systems';
-import { buildHawaMahal, type HawaMahalPlacement } from './landmarks/hawaMahal';
+import type { HawaMahalPlacement } from './landmarks/hawaMahal';
+import { LANDMARKS } from './landmarks';
+import { buildLandmarks, type LandmarkPlacement } from './landmarks/registry';
 import { cameraBasis, createCamera, normalizeRot, screenToRay, updateCamera, type ScreenView } from './render/camera';
 import { setDitherCell, toonDither } from './render/materials';
 import { clampLevel, cssPerTexel as cssPerTexelFor, DEFAULT_LEVEL, levelFromHashZoom, mppForLevel, upscaleFor } from './render/zoomLevels';
@@ -81,7 +83,8 @@ const cityMode = !!cityIndex && params.get('slice') !== 'slice1';
 const minimapData = Object.values(import.meta.glob('../data/build/walled/minimap.json', { import: 'default', eager: true }))[0] as MinimapData | undefined;
 let minimap: Minimap | null = null;
 
-const hawa = ((cityMode && cityLandmarks) || landmarks).landmarks.find((l) => l.id === 'hawaMahal') as unknown as HawaMahalPlacement | undefined;
+const landmarkPlacements = ((cityMode && cityLandmarks) || landmarks).landmarks as unknown as LandmarkPlacement[];
+const hawa = landmarkPlacements.find((l) => l.id === 'hawaMahal') as HawaMahalPlacement | undefined;
 const defaultView = (() => {
   if (!hawa) return { zoom: defaultZoom, x: 0, y: 80, rot: 0 };
   // Stand in the street, 12 m in front of the facade; rot 0 looks north-west at it.
@@ -478,7 +481,8 @@ async function startCity(index: CityIndex) {
   });
   if (shotMode) await chunks.loadAll(screenView());
   else chunks.setView(screenView());
-  if (hawa) scene.add(buildHawaMahal(hawa));
+  // Hand-built landmarks: few and always loaded; instanced parts share the city pools.
+  scene.add(buildLandmarks(landmarkPlacements, LANDMARKS, (owner, batches) => pools.add(owner, batches)));
 }
 
 async function start() {
@@ -504,7 +508,7 @@ async function start() {
     scene.add(buildRoofs(houses.specs, seed));
     scene.add(buildTrees(placeTrees(slice, seed), seed));
     scene.add(buildDressing(houses.specs, slice, seed));
-    if (hawa) scene.add(buildHawaMahal(hawa));
+    scene.add(buildLandmarks(landmarkPlacements, LANDMARKS));
   } catch (err) {
     if (err !== 'city') console.error('[pixeljaipur] slice failed to load', err);
   }

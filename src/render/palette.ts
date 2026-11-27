@@ -146,6 +146,22 @@ export const palette = {
 
   // --- end Audio UI (p2-sound) ---
 
+  // --- Walls (p3-walls): add walls colours below this line only ---
+
+  // --- end Walls (p3-walls) ---
+
+  // --- Palace (p3-palace): add palace colours below this line only ---
+
+  // --- end Palace (p3-palace) ---
+
+  // --- Jantar (p3-jantar): add jantar colours below this line only ---
+
+  // --- end Jantar (p3-jantar) ---
+
+  // --- Temples (p3-temples): add temples colours below this line only ---
+
+  // --- end Temples (p3-temples) ---
+
   // Lines
   outline: 0x3a2622, // 1 px depth-edge outline (warm dark brown, never pure black)
 

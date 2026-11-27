@@ -2,7 +2,6 @@ import {
   BufferGeometry,
   Color,
   Float32BufferAttribute,
-  ConeGeometry,
   ExtrudeGeometry,
   Group,
   Matrix4,
@@ -17,7 +16,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { toonVertex } from '../render/materials';
 import { palette, type PaletteKey } from '../render/palette';
 import type { FootprintCollection, FootprintFeature } from './footprints';
-import { at, Batch, buildPooled, unitBox } from './instancing';
+import { at, Batch, buildPooled, unitBox, unitDome } from './instancing';
 import { chance, int, pick, rngFor, type Rng } from './rng';
 
 /*
@@ -103,7 +102,7 @@ function pickWall(f: FootprintFeature, rng: Rng): PaletteKey {
 }
 
 /** Shared geometry (one instance pool per geometry when streaming chunks). */
-const dome = new ConeGeometry(0.5, 1, 8, 1);
+const dome = unitDome;
 
 export function describeShopHouse(f: FootprintFeature, worldSeed = 1): ShopHouseSpec | null {
   if (f.geometry.type !== 'Polygon') return null;

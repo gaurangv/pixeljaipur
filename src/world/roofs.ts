@@ -1,7 +1,7 @@
 import { CylinderGeometry, Group, Matrix4, Quaternion, Vector3 } from 'three';
 import type { PaletteKey } from '../render/palette';
 import { pointInRing, type Pt } from './geometry';
-import { Batch, buildPooled, unitBox } from './instancing';
+import { Batch, buildPooled, unitBox, unitCylinder } from './instancing';
 import { chance, int, pick, range, rngFor } from './rng';
 import { onFace, type ShopHouseSpec } from './shopHouse';
 
@@ -47,7 +47,7 @@ function onRoof(spec: ShopHouseSpec, [x, y]: Pt, margin = 0): boolean {
 }
 
 /** Shared geometry (one instance pool per geometry when streaming chunks). */
-const tankGeo = new CylinderGeometry(0.5, 0.5, 1, 8);
+const tankGeo = unitCylinder;
 
 /** Shared geometry (one instance pool per geometry when streaming chunks). */
 const dishGeo = new CylinderGeometry(0.5, 0.12, 0.18, 8);
