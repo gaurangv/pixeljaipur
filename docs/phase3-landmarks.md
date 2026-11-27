@@ -10,7 +10,7 @@ Status 2026-11-27: step 1 (whole walled city, streamed in 256 m chunks) is merge
 - **Ask the user before deploying** the merged result.
 - Use plan mode before starting (project rule: plan mode before each phase/step).
 
-## The seam (do this on master before spawning agents)
+## The seam (done 2026-11-27 on `p3-seam`; see CLAUDE.md "Landmarks" and "Worktrees (Phase 3 step 2)")
 
 1. `src/landmarks/registry.ts`: one entry per landmark: `id`, placement (anchor, facing, footprint in local metres), and a `build(placement): Object3D`. `main.ts` builds every registry landmark whose chunk is loaded (or all of them, they are few), instead of the hard-coded `buildHawaMahal` calls (`src/main.ts`, city and slice paths). Hawa Mahal becomes the first registry entry.
 2. `data/landmarks.curated.json`: per landmark, the plot to **reserve** (polygon or OSM way id), anchor and facing. `scripts/build_slice.py` already reserves a plot for Hawa Mahal (`hawa_mahal()` returns `reserved`; Overture, frontage lots and lanes avoid it). Generalise that: every reserved plot removes OSM/Overture/generated buildings inside it, and `landmarks.json` lists all placements. Today the City Palace and Jantar Mantar areas are filled with generic blocks (see screenshot `tests/shots/mpp0.5-rot0-x=-300_y=360.png`).

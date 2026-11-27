@@ -1,0 +1,65 @@
+{
+  "_comment": "Hand-built landmarks (Phase 3 step 2). scripts/build_slice.py reserves each plot: OSM buildings mostly inside it are dropped (the rest clipped), Overture and generated lots stay out, and lanes/walks avoid it. It writes the placements to data/build/<slice>/landmarks.json for src/landmarks/registry.ts. reserve: 'auto' (Hawa Mahal: snapped to the street in hawa_mahal()) | {poly: [[x,y],...]} (local metres) | {rect: [cx, cy, w, d, angleDeg]} (w along the rotated x axis) | {osm: 'way/<id>', pad: m} (a building footprint from the OSM step) | {walls: true, buffer: m, gate: [across_pad, along_half]} (OSM barrier=city_wall lines + the gates in data/boundary/<slice>.geojson anchors). anchor defaults to the plot centroid. facingDeg: direction the front looks, degrees CCW from east (the city grid is rotated about -12 deg, so 'south' along the grid is about -102). closeRoads: lanes on minor roads inside the plot are closed too (otherwise only buildings are kept out and every road stays open). place: id in data/places.curated.json whose card zone becomes the plot.",
+  "landmarks": [
+    {
+      "id": "hawaMahal",
+      "name": "Hawa Mahal",
+      "place": "hawa-mahal",
+      "reserve": "auto"
+    },
+    {
+      "id": "cityPalace",
+      "name": "City Palace",
+      "place": "city-palace-jaipur",
+      "reserve": { "poly": [[-440, 290], [-280, 280], [-250, 300], [-262, 455], [-285, 510], [-440, 510]] },
+      "anchor": [-345, 290],
+      "facingDeg": -96,
+      "closeRoads": true,
+      "notes": "Courtyard ring around Mubarak Mahal (OSM way/170191935), Diwan-i-Khas (way/455721904), Chandra Mahal (way/521002319). Gardens to the north stay as they are."
+    },
+    {
+      "id": "jantarMantar",
+      "name": "Jantar Mantar",
+      "place": "jantar-mantar-jaipur",
+      "reserve": { "poly": [[-312, 190], [-150, 172], [-140, 285], [-250, 292], [-280, 281], [-312, 282]] },
+      "anchor": [-228, 236],
+      "facingDeg": -96,
+      "closeRoads": true,
+      "notes": "Instrument field between the palace (north) and the Tripolia Bazaar shop row (south)."
+    },
+    {
+      "id": "govindDevJi",
+      "name": "Govind Dev Ji Temple",
+      "place": "govind-dev-ji-temple",
+      "reserve": { "poly": [[-322, 648], [-246, 648], [-246, 735], [-322, 735]] },
+      "anchor": [-284, 690],
+      "facingDeg": -96,
+      "closeRoads": true,
+      "notes": "Temple hall between the Jai Niwas garden (south) and the Talkatora tank (north)."
+    },
+    {
+      "id": "tripolia",
+      "name": "Tripolia Gate",
+      "place": "tripolia-gate",
+      "reserve": { "osm": "way/631482568", "pad": 1.0 },
+      "facingDeg": -100,
+      "closeRoads": true,
+      "notes": "OSM historic=city_gate footprint on the north side of Tripolia Bazaar; the palace's ceremonial south gate."
+    },
+    {
+      "id": "isarlat",
+      "name": "Isarlat (Swargasuli)",
+      "place": "isarlat",
+      "reserve": { "rect": [-528, 118, 16, 16, -12] },
+      "facingDeg": 80,
+      "closeRoads": true,
+      "notes": "Position from Wikipedia coordinates (26.92361 N, 75.82139 E); check against photos and move if wrong."
+    },
+    {
+      "id": "walls",
+      "name": "City walls and gates",
+      "reserve": { "walls": true, "buffer": 4.0, "gate": [12.0, 8.0] },
+      "notes": "Wall lines from OSM barrier=city_wall (partly mapped); gates from the boundary anchors, snapped to an OSM city_gate within 80 m and then to the road through them. Gate plots never cover the road itself."
+    }
+  ]
+}

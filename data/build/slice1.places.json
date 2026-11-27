@@ -645,6 +645,49 @@
      ]
     ]
    ]
+  },
+  {
+   "id": "jantar-mantar-jaipur",
+   "name": "Jantar Mantar",
+   "nameHi": "जन्तर मन्तर",
+   "wiki": "Jantar Mantar, Jaipur",
+   "qid": null,
+   "blurb": "Jai Singh II's open-air observatory (1734), a UNESCO World Heritage Site. Its masonry instruments measure time and track the stars; the giant Samrat Yantra is a sundial.",
+   "review": false,
+   "priority": 3,
+   "height": 27,
+   "lonlat": [
+    75.824985,
+    26.924678
+   ],
+   "anchor": [
+    -173.04,
+    231.33
+   ],
+   "zone": [
+    [
+     [
+      -150.0,
+      172.0
+     ],
+     [
+      -200.99,
+      177.67
+     ],
+     [
+      -201.71,
+      288.93
+     ],
+     [
+      -140.0,
+      285.0
+     ],
+     [
+      -150.0,
+      172.0
+     ]
+    ]
+   ]
   }
  ]
 }

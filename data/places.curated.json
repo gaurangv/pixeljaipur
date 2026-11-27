@@ -64,6 +64,58 @@
       "priority": 1,
       "blurb": "The bazaar running east from Badi Chaupar towards Suraj Pol, the Sun Gate in the eastern city wall.",
       "review": true
+    },
+    {
+      "id": "city-palace-jaipur",
+      "name": "City Palace",
+      "nameHi": "सिटी पैलेस",
+      "wiki": "City Palace, Jaipur",
+      "zone": "landmark:cityPalace",
+      "height": 30,
+      "priority": 3,
+      "blurb": "The royal palace at the heart of the walled city, begun by Sawai Jai Singh II in the 1720s: courtyards, gateways and the seven-storey Chandra Mahal, still home to the former royal family."
+    },
+    {
+      "id": "jantar-mantar-jaipur",
+      "name": "Jantar Mantar",
+      "nameHi": "जन्तर मन्तर",
+      "wiki": "Jantar Mantar, Jaipur",
+      "zone": "landmark:jantarMantar",
+      "height": 27,
+      "priority": 3,
+      "blurb": "Jai Singh II's open-air observatory (1734), a UNESCO World Heritage Site. Its masonry instruments measure time and track the stars; the giant Samrat Yantra is a sundial."
+    },
+    {
+      "id": "govind-dev-ji-temple",
+      "name": "Govind Dev Ji Temple",
+      "nameHi": "गोविंद देवजी का मंदिर",
+      "wiki": "Govind Dev Ji Temple",
+      "zone": "landmark:govindDevJi",
+      "height": 12,
+      "priority": 3,
+      "blurb": "Temple of Krishna as Govind Dev Ji, in the City Palace gardens, aligned so the maharaja could see the deity from the Chandra Mahal."
+    },
+    {
+      "id": "tripolia-gate",
+      "name": "Tripolia Gate",
+      "nameHi": "त्रिपोलिया गेट",
+      "wiki": null,
+      "zone": "landmark:tripolia",
+      "height": 18,
+      "priority": 3,
+      "blurb": "The triple-arched ceremonial gate from Tripolia Bazaar into the City Palace, traditionally opened only for the royal family.",
+      "review": true
+    },
+    {
+      "id": "isarlat",
+      "name": "Isarlat (Swargasuli)",
+      "nameHi": "ईसरलाट",
+      "wiki": null,
+      "zone": "landmark:isarlat",
+      "height": 40,
+      "priority": 3,
+      "blurb": "A slender seven-storey tower raised by Sawai Ishwari Singh in 1749 to mark a victory; it rises above the shops of Tripolia Bazaar.",
+      "review": true
     }
   ],
   "discover": {

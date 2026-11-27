@@ -1,9 +1,13 @@
-import { BoxGeometry, BufferGeometry, Color, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, Color, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { toon, toonInstanced } from '../render/materials';
 import { palette, type PaletteKey } from '../render/palette';
 
 /** Shared unit cube for box-shaped modules (scale it per instance). */
 export const unitBox = new BoxGeometry(1, 1, 1);
+/** Shared 8-sided cone, 1 m wide and tall, centred: chhatri and jharokha domes. */
+export const unitDome = new ConeGeometry(0.5, 1, 8, 1);
+/** Shared 8-sided cylinder, 1 m wide and tall, centred: water tanks, columns, towers. */
+export const unitCylinder = new CylinderGeometry(0.5, 0.5, 1, 8);
 
 /** Collects transforms for one module (geometry + palette colour) and builds a single InstancedMesh. */
 export class Batch {
