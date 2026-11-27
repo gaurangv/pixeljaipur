@@ -226,8 +226,128 @@ def hawa_mahal(centerlines, to_local) -> tuple[dict, Polygon]:
     return info, reserved
 
 
+LANDMARK_DROP = 0.5  # an OSM building this much inside a landmark plot is dropped (else clipped)
 
-def build_places(sl: str, feats_out: list, landmark: dict, reserved: Polygon, to_local) -> list[dict]:
+
+def _rect(cx, cy, w, d, ang) -> Polygon:
+    a = math.radians(ang)
+    ux, uy, vx, vy = math.cos(a), math.sin(a), -math.sin(a), math.cos(a)
+    return Polygon([(cx + sx * w / 2 * ux + sy * d / 2 * vx, cy + sx * w / 2 * uy + sy * d / 2 * vy)
+                    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+
+
+def city_gates(sl: str, raw_osm: dict, centerlines, clip, to_local) -> list[dict]:
+    """The gates named in the boundary anchors, snapped to an OSM city_gate within 80 m and then
+    to the nearest road through them. facingDeg points along the road, out of the city."""
+    anchors = boundary_feature(sl).get("properties", {}).get("anchors", {})
+    osm_gates = []
+    for el in raw_osm.get("elements", []):
+        t = el.get("tags") or {}
+        if t.get("historic") != "city_gate" and t.get("barrier") != "city_gate":
+            continue
+        pts = [(el["lon"], el["lat"])] if el["type"] == "node" else [(q["lon"], q["lat"]) for q in el.get("geometry") or [] if q]
+        if pts:
+            loc = to_local(np.array(pts))
+            osm_gates.append((f"{el['type']}/{el['id']}", Point(loc[:, 0].mean(), loc[:, 1].mean())))
+    roads = [f for f in centerlines if f["properties"]["class"] not in FOOT_CLASSES]
+    centre = clip.centroid
+    gates = []
+    for name, (lon, lat) in sorted(anchors.items(), key=lambda kv: kv[0]):
+        p = Point(*to_local(np.array([[lon, lat]]))[0])
+        src = "boundary anchor"
+        near = [(g.distance(p), gid, g) for gid, g in osm_gates if g.distance(p) < 80]
+        if near:
+            _, gid, p = min(near, key=lambda t: t[0])
+            src = f"osm {gid}"
+        best = min(roads, key=lambda f: shape(f["geometry"]).distance(p))
+        line = shape(best["geometry"])
+        if line.distance(p) > 40:
+            print(f"  gate {name}: no road within 40 m, skipped")
+            continue
+        on = nearest_points(line, p)[0]
+        s0 = line.project(on)
+        a, b = line.interpolate(max(s0 - 3, 0)), line.interpolate(min(s0 + 3, line.length))
+        dx, dy = b.x - a.x, b.y - a.y
+        if dx * (on.x - centre.x) + dy * (on.y - centre.y) < 0:  # point out of the city
+            dx, dy = -dx, -dy
+        gates.append({
+            "id": re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"), "name": name, "source": src,
+            "at": [round(on.x, 2), round(on.y, 2)], "facingDeg": round(math.degrees(math.atan2(dy, dx)), 1),
+            "road": best["properties"].get("name", best["properties"]["id"]), "roadWidth": best["properties"]["width"],
+        })
+    return gates
+
+
+def load_landmarks(sl: str, feats, centerlines, raw_osm: dict, clip, roads, major, to_local) -> list[tuple[dict, Polygon, Polygon]]:
+    """data/landmarks.curated.json -> [(placement info, plot, lane/walk avoid area)] inside this slice.
+    The plot clears buildings; the avoid area is the plot minus the roads that stay open."""
+    cur = json.loads((ROOT / "data/landmarks.curated.json").read_text(encoding="utf-8"))
+    by_id = {f["properties"]["id"]: f for f in feats if f["properties"]["kind"] == "building"}
+    roads_open = roads.buffer(1.0)
+    major_open = major.buffer(1.0)
+    out = []
+    for c in cur["landmarks"]:
+        r = c["reserve"]
+        data = None
+        if r == "auto":
+            info, plot = hawa_mahal(centerlines, to_local)
+            info["place"] = c.get("place")
+            out.append((info, plot, plot))  # as before: the Hawa Mahal plot sits behind the kerb
+            continue
+        if "poly" in r:
+            plot = Polygon(r["poly"])
+        elif "rect" in r:
+            plot = _rect(*r["rect"])
+        elif "osm" in r:
+            f = by_id.get(r["osm"])
+            if f is None:
+                print(f"  landmark {c['id']}: {r['osm']} not in this slice, skipped")
+                continue
+            plot = shape(f["geometry"]).buffer(r.get("pad", 0.0), join_style="mitre")
+        elif r.get("walls"):
+            lines = []
+            for el in raw_osm.get("elements", []):
+                t = el.get("tags") or {}
+                if el["type"] == "way" and (t.get("barrier") == "city_wall" or t.get("historic") == "citywalls"):
+                    pts = [(q["lon"], q["lat"]) for q in el.get("geometry") or [] if q]
+                    if len(pts) >= 2:
+                        lines.append((f"way/{el['id']}", LineString(to_local(np.array(pts)))))
+            lines = [(i, ln.intersection(clip)) for i, ln in sorted(lines)]
+            lines = [(i, piece) for i, ln in lines for piece in to_polys_lines(ln) if piece.length > 1]
+            gates = city_gates(sl, raw_osm, centerlines, clip, to_local)
+            across, along = r.get("gate", [12.0, 8.0])
+            gate_plots = [_rect(*g["at"], 2 * along, g["roadWidth"] + 2 * across, g["facingDeg"]) for g in gates]
+            plot = unary_union([ln.buffer(r.get("buffer", 4.0), cap_style="flat") for _, ln in lines] + gate_plots)
+            data = {
+                "lines": [{"id": i, "pts": [[round(x, 2), round(y, 2)] for x, y in ln.coords]} for i, ln in lines],
+                "gates": gates,
+            }
+        else:
+            raise ValueError(f"landmark {c['id']}: unknown reserve {r!r}")
+        plot = plot.intersection(clip)
+        if plot.is_empty or plot.area < 1:
+            print(f"  landmark {c['id']}: outside this slice, skipped")
+            continue
+        avoid = plot.difference(major_open if c.get("closeRoads") else roads_open)
+        if c.get("anchor"):
+            anchor = c["anchor"]
+        else:
+            q = plot.centroid if plot.contains(plot.centroid) else plot.representative_point()
+            anchor = [round(q.x, 2), round(q.y, 2)] if data is None else None
+        info = {"id": c["id"], "name": c["name"], "place": c.get("place")}
+        if anchor is not None:
+            info["anchor"] = anchor
+            info["facingDeg"] = c.get("facingDeg", -90)
+        info["reserved"] = [[[round(x, 2), round(y, 2)] for x, y in q.exterior.coords] for q in to_polys(plot)]
+        if data is not None:
+            info["data"] = data
+        out.append((info, plot, avoid))
+        print(f"  landmark {c['id']}: plot {plot.area:.0f} m^2" + (f", {len(data['lines'])} wall lines, gates {[g['id'] for g in data['gates']]}" if data else ""))
+    return out
+
+
+
+def build_places(sl: str, feats_out: list, lms: list, to_local) -> list[dict]:
     """Info-card places: curated + discovered, each with a zone polygon, pin anchor and height."""
     cur_path = ROOT / "data/places.curated.json"
     raw_path = ROOT / "data/raw" / f"{sl}.places.json"
@@ -238,8 +358,12 @@ def build_places(sl: str, feats_out: list, landmark: dict, reserved: Polygon, to
 
     def zone_for(spec: str):
         kind, _, arg = spec.partition(":")
-        if kind == "landmark" and arg == landmark["id"]:
-            return reserved, Point(*landmark["anchor"])
+        if kind == "landmark":
+            for info, plot, _ in lms:
+                if info["id"] == arg:
+                    a = info.get("anchor")
+                    return plot, (Point(*a) if a and plot.buffer(1).contains(Point(*a)) else plot.representative_point())
+            return None, None
         if kind == "osm":
             for f in feats_out:
                 if f["properties"].get("id") == arg:
@@ -268,6 +392,9 @@ def build_places(sl: str, feats_out: list, landmark: dict, reserved: Polygon, to
         return None, None
 
     places = []
+    disc_by_title = {d["title"]: d for d in raw.get("discovered", [])}
+    curated_titles = {c["wiki"] for c in curated["places"] if c.get("wiki")}
+    curated_titles |= {v["title"] for v in raw["curated"].values() if v.get("title")}
     for c in curated["places"]:
         zone, anchor = zone_for(c["zone"])
         if zone is None:
@@ -277,10 +404,12 @@ def build_places(sl: str, feats_out: list, landmark: dict, reserved: Polygon, to
         places.append({
             "id": c["id"], "name": c["name"], "nameHi": c.get("nameHi"),
             "wiki": None if not c.get("wiki") or res.get("missing") else res.get("title", c["wiki"]),
-            "qid": res.get("qid"), "blurb": c["blurb"], "review": bool(c.get("review")),
+            "qid": res.get("qid") or disc_by_title.get(c.get("wiki"), {}).get("qid"), "blurb": c["blurb"], "review": bool(c.get("review")),
             "priority": c.get("priority", 1), "height": c.get("height", 10), "zone": zone, "anchor": anchor,
         })
     for d in raw.get("discovered", []):
+        if d["title"] in curated_titles:
+            continue  # a curated place (e.g. a hand-built landmark) already covers this article
         pt = Point(*to_local(np.array([[d["lon"], d["lat"]]]))[0])
         slug = re.sub(r"[^a-z0-9]+", "-", d["title"].lower()).strip("-")
         places.append({
@@ -816,20 +945,38 @@ def main() -> None:
     major_ix = NearIndex(major_parts)
     print(f"  roads: {len(road_parts)} pieces, {len(island_parts)} islands ({time.time() - t0:.1f}s)")
 
-    landmark, reserved = hawa_mahal(centerlines, to_local)
+    raw_osm = json.loads((ROOT / "data/raw" / f"{sl}.osm.json").read_text(encoding="utf-8"))
+    lms = load_landmarks(sl, feats, centerlines, raw_osm, clip, roads, unary_union(major_parts), to_local)
+    landmark = next(info for info, _, _ in lms if info["id"] == "hawaMahal")  # lanes / walks use it
+    plots = [plot for _, plot, _ in lms]
+    plot_tree = shapely.STRtree(plots)
 
-    # --- buildings: OSM first --------------------------------------------------
+    # --- buildings: OSM first (minus the landmark plots) ---------------------------
     buildings: list[tuple[Polygon, dict]] = []
+    cleared = clipped = 0
     for f in by_kind("building"):
         for i, p in enumerate(to_polys(shape(f["geometry"]))):
             props = {k: v for k, v in f["properties"].items() if k in ("id", "source", "name", "levels")}
             if i:
                 props["id"] += f"#{i}"
+            hits = [plots[j] for j in plot_tree.query(p) if plots[j].intersects(p)]
+            if hits:
+                inside = unary_union(hits)
+                if p.intersection(inside).area > LANDMARK_DROP * p.area:
+                    cleared += 1
+                    continue
+                parts = [q for q in to_polys(p.difference(inside)) if q.area >= MIN_AREA]
+                if not parts:
+                    cleared += 1
+                    continue
+                p = max(parts, key=lambda q: q.area)
+                clipped += 1
             buildings.append((p, props))
+    print(f"  landmark plots: {cleared} OSM buildings cleared, {clipped} clipped")
 
     # --- then Overture where OSM has nothing (spatial index, no growing union) --
     t0 = time.time()
-    static_block = NearIndex([p for p, _ in buildings] + road_parts + island_parts + [reserved])
+    static_block = NearIndex([p for p, _ in buildings] + road_parts + island_parts + plots)
     accepted = GridIndex()
     clip_prep = shapely.prepared.prep(clip)
     added = skipped = 0
@@ -872,7 +1019,7 @@ def main() -> None:
     # --- frontage fill along main bazaars --------------------------------------
     t0 = time.time()
     rng = random.Random(f"{sl}-frontage")
-    fill_static = NearIndex([p for p, _ in buildings] + road_parts + island_parts + [reserved] + open_parts
+    fill_static = NearIndex([p for p, _ in buildings] + road_parts + island_parts + plots + open_parts
                             + [g.buffer(0.5) for g in foot_parts])
     lots_ix = GridIndex()
     generated = 0
@@ -938,26 +1085,25 @@ def main() -> None:
         # The diorama base: slice boundary in local metres, CCW, closed.
         "boundary": [[round(x, 2), round(y, 2)] for x, y in orient(clip, 1.0).exterior.coords],
     }
-    places = build_places(sl, out_feats, landmark, reserved, to_local)
+    places = build_places(sl, out_feats, lms, to_local)
     print(f"Places: {[p['id'] + ('' if p['wiki'] else ' (blurb only)') for p in places]}")
 
     if not chunked:
         (ROOT / "data/build" / f"{sl}.geojson").write_text(
             json.dumps({"type": "FeatureCollection", "properties": meta, "features": out_feats}, separators=(",", ":")), encoding="utf-8")
         (ROOT / "data/build" / f"{sl}.places.json").write_text(json.dumps({"places": places}, ensure_ascii=False, indent=1), encoding="utf-8")
-        (ROOT / "data/build" / f"{sl}.landmarks.json").write_text(json.dumps({"landmarks": [landmark]}, indent=2), encoding="utf-8")
+        (ROOT / "data/build" / f"{sl}.landmarks.json").write_text(json.dumps({"landmarks": [i for i, _, _ in lms]}, indent=2), encoding="utf-8")
 
     # Lane graph + pedestrian walks for the traffic system (p2-traffic).
     t0 = time.time()
     if chunked:
         (ROOT / "data/build" / sl).mkdir(parents=True, exist_ok=True)
-    raw_osm = json.loads((ROOT / "data/raw" / f"{sl}.osm.json").read_text(encoding="utf-8"))
-    bld_polys = [shape(f["geometry"]) for f in bld_feats] + to_polys(reserved)
+    bld_polys = [shape(f["geometry"]) for f in bld_feats] + [q for _, _, avoid in lms for q in to_polys(avoid)]
     lg = build_lanes(centerlines, raw_osm, clip, roads, bld_polys, to_local, landmark)
     finish_lanes(sl, lg, out_feats, raw_osm, to_local, clip, roads, compact=chunked)
     print(f"  lanes ({time.time() - t0:.1f}s)")
     if chunked:
-        write_chunks(sl, meta, ground_feats, bld_feats, kerb, clip, places, landmark, osm_names(centerlines),
+        write_chunks(sl, meta, ground_feats, bld_feats, kerb, clip, places, [i for i, _, _ in lms], osm_names(centerlines),
                      walks=(lg["walks"], lg["busy"]))
     print(f"Buildings by source {src_count} (overture added {added}, skipped as overlapping {skipped}); "
           f"{fronted} with street fronts")
@@ -1016,7 +1162,7 @@ def write_minimap(out_dir, clip, bld_feats, ground_feats) -> None:
     print(f"  minimap: {w}x{h} cells, {sum(len(o) for o in out) / 1000:.0f} KB")
 
 
-def write_chunks(sl, meta, ground_feats, bld_feats, kerb, clip, places, landmark, names, walks=([], [])) -> None:
+def write_chunks(sl, meta, ground_feats, bld_feats, kerb, clip, places, landmarks, names, walks=([], [])) -> None:
     """City-scale output: data/build/<slice>/index.json + chunks/<cx>_<cy>.json (256 m grid).
     Ground is clipped to chunk squares; buildings are assigned WHOLE by centroid (never split).
     Pedestrian walks go to the chunk holding their midpoint (properties.walks / .busy), so
@@ -1072,7 +1218,7 @@ def write_chunks(sl, meta, ground_feats, bld_feats, kerb, clip, places, landmark
     (out_dir / "index.json").write_text(json.dumps({**meta, "chunkSize": CHUNK, "chunks": index, "names": names}, separators=(",", ":")), encoding="utf-8")
     write_minimap(out_dir, clip, bld_feats, ground_feats)
     (out_dir / "places.json").write_text(json.dumps({"places": places}, ensure_ascii=False, indent=1), encoding="utf-8")
-    (out_dir / "landmarks.json").write_text(json.dumps({"landmarks": [landmark]}, indent=2), encoding="utf-8")
+    (out_dir / "landmarks.json").write_text(json.dumps({"landmarks": landmarks}, indent=1), encoding="utf-8")
     print(f"  chunks: {len(index)} files, {total / 1e6:.1f} MB raw, {sum(c['buildings'] for c in index)} buildings")
 
 

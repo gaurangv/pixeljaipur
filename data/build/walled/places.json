@@ -473,6 +473,54 @@
       214.47
      ],
      [
+      -424.9,
+      166.93
+     ],
+     [
+      -426.98,
+      156.95
+     ],
+     [
+      -413.68,
+      153.87
+     ],
+     [
+      -413.3,
+      155.48
+     ],
+     [
+      -407.98,
+      154.26
+     ],
+     [
+      -408.53,
+      151.92
+     ],
+     [
+      -395.94,
+      149.01
+     ],
+     [
+      -395.44,
+      151.15
+     ],
+     [
+      -393.22,
+      150.64
+     ],
+     [
+      -393.7,
+      148.55
+     ],
+     [
+      -374.93,
+      144.22
+     ],
+     [
+      -372.3,
+      155.49
+     ],
+     [
       -269.43,
       133.49
      ],
@@ -783,6 +831,321 @@
    ]
   },
   {
+   "id": "city-palace-jaipur",
+   "name": "City Palace",
+   "nameHi": "सिटी पैलेस",
+   "wiki": "City Palace, Jaipur",
+   "qid": "Q2723395",
+   "blurb": "The royal palace at the heart of the walled city, begun by Sawai Jai Singh II in the 1720s: courtyards, gateways and the seven-storey Chandra Mahal, still home to the former royal family.",
+   "review": false,
+   "priority": 3,
+   "height": 30,
+   "lonlat": [
+    75.823257,
+    26.925218
+   ],
+   "anchor": [
+    -345.0,
+    290.0
+   ],
+   "zone": [
+    [
+     [
+      -285.0,
+      510.0
+     ],
+     [
+      -262.0,
+      455.0
+     ],
+     [
+      -250.0,
+      300.0
+     ],
+     [
+      -280.0,
+      280.0
+     ],
+     [
+      -440.0,
+      290.0
+     ],
+     [
+      -440.0,
+      510.0
+     ],
+     [
+      -285.0,
+      510.0
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "jantar-mantar-jaipur",
+   "name": "Jantar Mantar",
+   "nameHi": "जन्तर मन्तर",
+   "wiki": "Jantar Mantar, Jaipur",
+   "qid": "Q508634",
+   "blurb": "Jai Singh II's open-air observatory (1734), a UNESCO World Heritage Site. Its masonry instruments measure time and track the stars; the giant Samrat Yantra is a sundial.",
+   "review": false,
+   "priority": 3,
+   "height": 27,
+   "lonlat": [
+    75.824432,
+    26.924724
+   ],
+   "anchor": [
+    -228.0,
+    236.0
+   ],
+   "zone": [
+    [
+     [
+      -250.0,
+      292.0
+     ],
+     [
+      -140.0,
+      285.0
+     ],
+     [
+      -150.0,
+      172.0
+     ],
+     [
+      -312.0,
+      190.0
+     ],
+     [
+      -312.0,
+      282.0
+     ],
+     [
+      -280.0,
+      280.0
+     ],
+     [
+      -276.67,
+      282.22
+     ],
+     [
+      -250.0,
+      292.0
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "govind-dev-ji-temple",
+   "name": "Govind Dev Ji Temple",
+   "nameHi": "गोविंद देवजी का मंदिर",
+   "wiki": "Govind Dev Ji Temple",
+   "qid": "Q5589834",
+   "blurb": "Temple of Krishna as Govind Dev Ji, in the City Palace gardens, aligned so the maharaja could see the deity from the Chandra Mahal.",
+   "review": false,
+   "priority": 3,
+   "height": 12,
+   "lonlat": [
+    75.823898,
+    26.928826
+   ],
+   "anchor": [
+    -284.0,
+    690.0
+   ],
+   "zone": [
+    [
+     [
+      -246.0,
+      735.0
+     ],
+     [
+      -246.0,
+      648.0
+     ],
+     [
+      -322.0,
+      648.0
+     ],
+     [
+      -322.0,
+      735.0
+     ],
+     [
+      -246.0,
+      735.0
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "tripolia-gate",
+   "name": "Tripolia Gate",
+   "nameHi": "त्रिपोलिया गेट",
+   "wiki": null,
+   "qid": null,
+   "blurb": "The triple-arched ceremonial gate from Tripolia Bazaar into the City Palace, traditionally opened only for the royal family.",
+   "review": true,
+   "priority": 3,
+   "height": 18,
+   "lonlat": [
+    75.82271,
+    26.924185
+   ],
+   "anchor": [
+    -398.56,
+    175.16
+   ],
+   "zone": [
+    [
+     [
+      -405.56,
+      188.25
+     ],
+     [
+      -405.25,
+      189.65
+     ],
+     [
+      -398.33,
+      188.06
+     ],
+     [
+      -397.91,
+      189.87
+     ],
+     [
+      -387.83,
+      187.54
+     ],
+     [
+      -388.27,
+      185.68
+     ],
+     [
+      -366.44,
+      180.65
+     ],
+     [
+      -374.93,
+      144.22
+     ],
+     [
+      -393.7,
+      148.55
+     ],
+     [
+      -393.22,
+      150.64
+     ],
+     [
+      -395.44,
+      151.15
+     ],
+     [
+      -395.94,
+      149.01
+     ],
+     [
+      -408.53,
+      151.92
+     ],
+     [
+      -407.98,
+      154.26
+     ],
+     [
+      -413.3,
+      155.48
+     ],
+     [
+      -413.68,
+      153.87
+     ],
+     [
+      -426.98,
+      156.95
+     ],
+     [
+      -417.99,
+      195.65
+     ],
+     [
+      -422.07,
+      196.59
+     ],
+     [
+      -420.18,
+      204.72
+     ],
+     [
+      -415.37,
+      203.61
+     ],
+     [
+      -406.22,
+      242.9
+     ],
+     [
+      -400.96,
+      241.69
+     ],
+     [
+      -413.01,
+      189.98
+     ],
+     [
+      -405.56,
+      188.25
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "isarlat",
+   "name": "Isarlat (Swargasuli)",
+   "nameHi": "ईसरलाट",
+   "wiki": null,
+   "qid": null,
+   "blurb": "A slender seven-storey tower raised by Sawai Ishwari Singh in 1749 to mark a victory; it rises above the shops of Tripolia Bazaar.",
+   "review": true,
+   "priority": 3,
+   "height": 40,
+   "lonlat": [
+    75.821403,
+    26.923676
+   ],
+   "anchor": [
+    -528.0,
+    118.0
+   ],
+   "zone": [
+    [
+     [
+      -518.51,
+      124.16
+     ],
+     [
+      -521.84,
+      108.51
+     ],
+     [
+      -537.49,
+      111.84
+     ],
+     [
+      -534.16,
+      127.49
+     ],
+     [
+      -518.51,
+      124.16
+     ]
+    ]
+   ]
+  },
+  {
    "id": "chaugan-stadium",
    "name": "Chaugan Stadium",
    "nameHi": null,
@@ -869,279 +1232,6 @@
      [
       -591.33,
       877.41
-     ]
-    ]
-   ]
-  },
-  {
-   "id": "city-palace-jaipur",
-   "name": "City Palace, Jaipur",
-   "nameHi": "सिटी पैलेस",
-   "wiki": "City Palace, Jaipur",
-   "qid": "Q2723395",
-   "blurb": "City Palace, Jaipur — see Wikipedia.",
-   "review": false,
-   "priority": 2,
-   "height": 10,
-   "lonlat": [
-    75.8236,
-    26.9257
-   ],
-   "anchor": [
-    -311.29,
-    343.59
-   ],
-   "zone": [
-    [
-     [
-      -296.58,
-      340.67
-     ],
-     [
-      -298.82,
-      335.26
-     ],
-     [
-      -302.95,
-      331.12
-     ],
-     [
-      -308.36,
-      328.88
-     ],
-     [
-      -314.21,
-      328.88
-     ],
-     [
-      -319.62,
-      331.12
-     ],
-     [
-      -323.76,
-      335.26
-     ],
-     [
-      -326.0,
-      340.67
-     ],
-     [
-      -326.0,
-      346.52
-     ],
-     [
-      -323.76,
-      351.93
-     ],
-     [
-      -319.62,
-      356.07
-     ],
-     [
-      -314.21,
-      358.3
-     ],
-     [
-      -308.36,
-      358.3
-     ],
-     [
-      -302.95,
-      356.07
-     ],
-     [
-      -298.82,
-      351.93
-     ],
-     [
-      -296.58,
-      346.52
-     ],
-     [
-      -296.58,
-      340.67
-     ]
-    ]
-   ]
-  },
-  {
-   "id": "govind-dev-ji-temple",
-   "name": "Govind Dev Ji Temple",
-   "nameHi": "गोविंद देवजी का मंदिर",
-   "wiki": "Govind Dev Ji Temple",
-   "qid": "Q5589834",
-   "blurb": "Govind Dev Ji Temple — see Wikipedia.",
-   "review": false,
-   "priority": 2,
-   "height": 10,
-   "lonlat": [
-    75.823955,
-    26.92883
-   ],
-   "anchor": [
-    -278.33,
-    690.54
-   ],
-   "zone": [
-    [
-     [
-      -263.62,
-      687.61
-     ],
-     [
-      -265.86,
-      682.2
-     ],
-     [
-      -269.99,
-      678.07
-     ],
-     [
-      -275.4,
-      675.83
-     ],
-     [
-      -281.25,
-      675.83
-     ],
-     [
-      -286.66,
-      678.07
-     ],
-     [
-      -290.8,
-      682.2
-     ],
-     [
-      -293.04,
-      687.61
-     ],
-     [
-      -293.04,
-      693.46
-     ],
-     [
-      -290.8,
-      698.87
-     ],
-     [
-      -286.66,
-      703.01
-     ],
-     [
-      -281.25,
-      705.25
-     ],
-     [
-      -275.4,
-      705.25
-     ],
-     [
-      -269.99,
-      703.01
-     ],
-     [
-      -265.86,
-      698.87
-     ],
-     [
-      -263.62,
-      693.46
-     ],
-     [
-      -263.62,
-      687.61
-     ]
-    ]
-   ]
-  },
-  {
-   "id": "jantar-mantar-jaipur",
-   "name": "Jantar Mantar, Jaipur",
-   "nameHi": "जन्तर मन्तर",
-   "wiki": "Jantar Mantar, Jaipur",
-   "qid": "Q508634",
-   "blurb": "Jantar Mantar, Jaipur — see Wikipedia.",
-   "review": false,
-   "priority": 2,
-   "height": 10,
-   "lonlat": [
-    75.82444,
-    26.92472
-   ],
-   "anchor": [
-    -227.18,
-    235.59
-   ],
-   "zone": [
-    [
-     [
-      -212.47,
-      232.66
-     ],
-     [
-      -214.71,
-      227.25
-     ],
-     [
-      -218.85,
-      223.11
-     ],
-     [
-      -224.25,
-      220.87
-     ],
-     [
-      -230.11,
-      220.87
-     ],
-     [
-      -235.51,
-      223.11
-     ],
-     [
-      -239.65,
-      227.25
-     ],
-     [
-      -241.89,
-      232.66
-     ],
-     [
-      -241.89,
-      238.51
-     ],
-     [
-      -239.65,
-      243.92
-     ],
-     [
-      -235.51,
-      248.06
-     ],
-     [
-      -230.11,
-      250.3
-     ],
-     [
-      -224.25,
-      250.3
-     ],
-     [
-      -218.85,
-      248.06
-     ],
-     [
-      -214.71,
-      243.92
-     ],
-     [
-      -212.47,
-      238.51
-     ],
-     [
-      -212.47,
-      232.66
      ]
     ]
    ]
