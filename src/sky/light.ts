@@ -40,8 +40,29 @@ export function addLighting(root: Object3D, extent = 360): DirectionalLight {
   cam.far = 1400;
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.25;
+  setShadowExtent(sun, extent);
   root.add(sun, sun.target);
   return sun;
+}
+
+/**
+ * Size the sun's shadow box to cover `extent` metres either side of the target (zoomed out
+ * it must cover the whole view). The 4096 map is spread over it, so biases follow the
+ * shadow texel size and the depth range, keeping the same look in metres at every zoom.
+ */
+export function setShadowExtent(sun: DirectionalLight, extent: number): void {
+  const cam = sun.shadow.camera;
+  cam.left = -extent;
+  cam.right = extent;
+  cam.top = extent;
+  cam.bottom = -extent;
+  // Depth: everything from 2 extents towards the sun to 2 extents past the target.
+  cam.near = Math.min(1, SUN_DISTANCE - 2 * extent);
+  cam.far = SUN_DISTANCE + 2 * extent;
+  cam.updateProjectionMatrix();
+  const texel = (2 * extent) / sun.shadow.mapSize.x;
+  sun.shadow.normalBias = Math.max(0.25, 1.4 * texel);
+  sun.shadow.bias = -0.84 / (cam.far - cam.near); // ~0.84 m, as at the original 360 m box
 }
 
 /** The hemisphere fill added by addLighting (null if absent). */

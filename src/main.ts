@@ -13,7 +13,7 @@ import { cameraBasis, createCamera, normalizeRot, screenToRay, updateCamera, typ
 import { setDitherCell, toonDither } from './render/materials';
 import { clampLevel, cssPerTexel as cssPerTexelFor, DEFAULT_LEVEL, FAR_LEVEL, levelFromHashZoom, mppForLevel, upscaleFor } from './render/zoomLevels';
 import { PixelPass } from './render/pixelPass';
-import { addLighting } from './sky/light';
+import { addLighting, setShadowExtent } from './sky/light';
 import { InfoCard } from './ui/infoCard';
 import { Pins } from './ui/pins';
 import { Search, type SearchEntry } from './ui/search';
@@ -25,7 +25,7 @@ import { bounds, buildBase } from './world/base';
 import { buildDressing } from './world/dressing';
 import type { Pt } from './world/geometry';
 import { buildFootprints, loadSlice } from './world/footprints';
-import { ChunkManager, type ChunkDetail, type CityIndex } from './world/chunks';
+import { ChunkManager, viewGroundRect, type ChunkDetail, type CityIndex } from './world/chunks';
 import { withPoolSink } from './world/instancing';
 import { InstancePools } from './world/pools';
 import { MeshPools, withMeshSink } from './world/meshPools';
@@ -165,10 +165,22 @@ sunRig.name = 'sunRig';
 scene.add(sunRig);
 sunRig.add(sun);
 sunRig.add(sun.target);
-const SHADOW_STEP = 64;
+/** Shadow box half-size (m) and the rig step; both grow with the view when zoomed out. */
+let shadowExtent = 360;
+let shadowStep = 64;
+function fitShadows(): void {
+  const r = viewGroundRect(screenView());
+  const ext = Math.max(360, Math.ceil(Math.hypot(r.x1 - r.x0, r.y1 - r.y0) / 2 / 64) * 64 + 64);
+  if (ext === shadowExtent) return;
+  shadowExtent = ext;
+  shadowStep = Math.max(64, Math.round(ext / 6 / 64) * 64);
+  setShadowExtent(sun, ext);
+  sun.shadow.needsUpdate = true;
+  renderer.shadowMap.needsUpdate = true;
+}
 function followShadows(): boolean {
-  const cx = Math.round(state.target.x / SHADOW_STEP) * SHADOW_STEP;
-  const cz = Math.round(state.target.z / SHADOW_STEP) * SHADOW_STEP;
+  const cx = Math.round(state.target.x / shadowStep) * shadowStep;
+  const cz = Math.round(state.target.z / shadowStep) * shadowStep;
   if (cx === sunRig.position.x && cz === sunRig.position.z) return false;
   sunRig.position.set(cx, 0, cz);
   sunRig.updateMatrixWorld(true);
@@ -239,6 +251,7 @@ function openPlace(id: string, opener: HTMLElement | null = null, move = true) {
 
 function resize() {
   pixel.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, state.zoom);
+  fitShadows();
 }
 
 function frame() {
