@@ -397,7 +397,7 @@ function wing(P: Parts, w: Wing): void {
   for (const r of rects) {
     boxUV(P.plinth, r, 0, PALACE.plinthH, 0.2);
     boxUV(massFor(P, w.colour), r, PALACE.plinthH, top);
-    boxUV(P.roof, r, top, top + 0.06, -0.15);
+    boxUV(P.roof, r, top, top + 0.06);
   }
   for (let k = 0; k < w.storeys; k++) {
     const y = PALACE.plinthH + k * H;
@@ -417,7 +417,7 @@ function mubarakMahal(P: Parts): void {
   for (const r of rects) {
     boxUV(P.plinth, r, m.terraceH, y0, 0.4);
     boxUV(P.massCream, r, y0, top);
-    boxUV(P.roof, r, top, top + 0.06, -0.15);
+    boxUV(P.roof, r, top, top + 0.06);
     // projecting first-floor balcony band, and the top cornice
     boxUV(P.marble, r, y0 + m.storeyH - 0.3, y0 + m.storeyH, 0.6);
     boxUV(P.marble, r, top - 0.3, top, 0.35);
@@ -436,7 +436,7 @@ function diwanIKhas(P: Parts): void {
   boxUV(P.marble, r, 0, d.plinthH, 1.2);
   const top = d.plinthH + d.h;
   boxUV(P.mass, r, d.plinthH, top);
-  boxUV(P.roof, r, top, top + 0.06, -0.15);
+  boxUV(P.roof, r, top, top + 0.06);
   boxUV(P.trim, r, top - 0.35, top, 0.25);
   // open arcade: tall dark multi-cusped arches between the piers on every side
   const span = (r[1] - r[0]) / d.bays;
@@ -469,7 +469,7 @@ function chandraMahal(P: Parts): void {
     openings(P, tierPoly, y, i === 0 ? { w: 2.2, h: 2.8, sill: 0.4, every: 3.4 } : { w: 1.0, h: 1.8, sill: 0.9, every: 2.6 });
     const next = c.tiers[i + 1];
     if (next && (next[0] < w - 1 || next[1] < d - 1)) {
-      boxUV(P.roof, r, y + h, y + h + 0.06, -0.15);
+      boxUV(P.roof, r, y + h, y + h + 0.06);
       parapet(tierPoly, y + h, P.trim, 0.5);
       // corner kiosks on the setback terraces (storeys 3..6)
       if (i >= 2) for (const [u, v] of [[r[0] + 1.2, r[2] + 1.2], [r[1] - 1.2, r[2] + 1.2], [r[0] + 1.2, r[3] - 1.2], [r[1] - 1.2, r[3] - 1.2]] as UV[]) {
@@ -507,7 +507,7 @@ function gate(P: Parts, g: (typeof PALACE.gates)[number]): void {
   const poly = rect(r[0], r[1], r[2], r[3]);
   boxUV(P.plinth, r, 0, PALACE.plinthH, 0.2);
   boxUV(P.mass, r, PALACE.plinthH, g.h);
-  boxUV(P.roof, r, g.h, g.h + 0.06, -0.15);
+  boxUV(P.roof, r, g.h, g.h + 0.06);
   boxUV(P.trim, r, g.h - 0.4, g.h, 0.25);
   boxUV(P.trim, r, g.h * 0.55 - 0.25, g.h * 0.55, 0.2);
   for (const e of edgesOf(poly)) {
