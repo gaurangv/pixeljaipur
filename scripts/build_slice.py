@@ -315,6 +315,11 @@ def load_landmarks(sl: str, feats, centerlines, raw_osm: dict, clip, roads, majo
             lines = [(i, ln.intersection(clip)) for i, ln in sorted(lines)]
             lines = [(i, piece) for i, ln in lines for piece in to_polys_lines(ln) if piece.length > 1]
             gates = city_gates(sl, raw_osm, centerlines, clip, to_local)
+            for g in gates:  # curated fixes: position (local metres), passage width, arch count
+                o = r.get("gates", {}).get(g["id"])
+                if o:
+                    g.update(o)
+                    g["source"] += " + curated"
             across, along = r.get("gate", [12.0, 8.0])
             gate_plots = [_rect(*g["at"], 2 * along, g["roadWidth"] + 2 * across, g["facingDeg"]) for g in gates]
             plot = unary_union([ln.buffer(r.get("buffer", 4.0), cap_style="flat") for _, ln in lines] + gate_plots)

@@ -61,19 +61,11 @@ export interface GateTweak {
 }
 
 /**
- * Data fixes until build_slice.py is rerun with corrected anchors (see docs/decisions/p3-walls.md).
- * Checked against the lane graph so no traffic lane runs through a pier or tower:
- * - Sanganeri: the anchor snapped ~40 m north of the OSM wall wings that flank Johari Bazar;
- *   there the road is a dual carriageway, so two arches.
- * - Ajmeri and New Gate: dual carriageways through the gate, two arches, centred on both.
- * - Ghat Gate (boundary anchor only): a junction lane forks inside the gate, so a wider arch.
+ * Builder-side fixes on top of the data. Gate positions, passage widths and arch counts now live
+ * in the `walls` entry of data/landmarks.curated.json (`gates` overrides, applied by
+ * build_slice.py so the gate plots move with them; see docs/decisions/p3-walls.md). Empty for now.
  */
-export const GATE_TWEAKS: Record<string, GateTweak> = {
-  'sanganeri-gate': { shift: 40, side: -2.75, passage: 20, arches: 2 },
-  'ajmeri-gate': { side: -6.3, passage: 20, arches: 2 },
-  'new-gate-man-gate': { side: 6.3, passage: 20, arches: 2 },
-  'ghat-gate': { passage: 18.5 },
-};
+export const GATE_TWEAKS: Record<string, GateTweak> = {};
 
 export interface GateSpec {
   id: string;
@@ -85,6 +77,9 @@ export interface GateSpec {
   roadWidth: number;
   road?: string;
   source?: string;
+  /** Curated overrides from data/landmarks.curated.json (walls.reserve.gates). */
+  passage?: number;
+  arches?: number;
 }
 
 export interface GateLayout {
@@ -115,8 +110,8 @@ export function gateLayout(g: GateSpec, tweaks: Record<string, GateTweak> = GATE
   const vx = -uy, vy = ux; // local +x (left of the outward direction)
   const shift = t.shift ?? 0, side = t.side ?? 0;
   const pos: [number, number] = [g.at[0] + ux * shift + vx * side, g.at[1] + uy * shift + vy * side];
-  const n = Math.max(1, t.arches ?? 1);
-  const passage = t.passage ?? g.roadWidth + GATE.clear;
+  const n = Math.max(1, t.arches ?? g.arches ?? 1);
+  const passage = t.passage ?? g.passage ?? g.roadWidth + GATE.clear;
   const archW = (passage - (n - 1) * GATE.pierW) / n;
   const archX = Array.from({ length: n }, (_, i) => -passage / 2 + archW / 2 + i * (archW + GATE.pierW));
   // Wide arches (Chandpol, Suraj Pol) spring higher and rise more so they don't read as slots.
