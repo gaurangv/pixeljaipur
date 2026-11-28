@@ -2,6 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import landmarks from '../data/build/walled/landmarks.json';
 import { buildLandmarks, type LandmarkPlacement } from '../src/landmarks/registry';
+import { GOVIND, bays, govindDevJi } from '../src/landmarks/govindDevJi';
 import { TRIPOLIA, tripolia } from '../src/landmarks/tripolia';
 import { ISARLAT, ISARLAT_SITE, isarlat, isarlatHeight, isarlatParts, shaftWidth } from '../src/landmarks/isarlat';
 
@@ -81,5 +82,27 @@ describe('Tripolia Gate', () => {
 
   it('sits in the OSM city_gate footprint', () => {
     expect(shareInPlot(tripolia)).toBeGreaterThan(0.95);
+  });
+});
+
+describe('Govind Dev Ji', () => {
+  it('puts the sanctum at the north end, the hall in front of it and the porch south of the hall', () => {
+    expect(GOVIND.sanctum.z1).toBeLessThanOrEqual(GOVIND.hall.z0);
+    expect(GOVIND.hall.z1).toBeLessThanOrEqual(GOVIND.porch.z0);
+    expect(GOVIND.porch.z1).toBeLessThan(GOVIND.garden.z0);
+    // the satsang hall spans about 36 m (119 ft) north to south
+    expect(GOVIND.hall.z1 - GOVIND.hall.z0).toBeGreaterThan(26);
+    expect(GOVIND.hall.z1 - GOVIND.hall.z0).toBeLessThan(40);
+  });
+
+  it('spaces arch bays evenly inside the wall', () => {
+    const xs = bays(0, 30, 4);
+    expect(xs.length).toBe(7);
+    expect(xs[0]).toBeGreaterThan(1.5);
+    expect(xs[xs.length - 1]).toBeLessThan(28.5);
+  });
+
+  it('sits in its plot, garden included', () => {
+    expect(shareInPlot(govindDevJi)).toBeGreaterThan(0.98);
   });
 });

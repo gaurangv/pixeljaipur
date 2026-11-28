@@ -66,7 +66,7 @@ export function chhatri(b: ChhatriBatches, x: number, y: number, z: number, w: n
 }
 
 /** A dark arched opening (frame, recess, arch top) on a face at depth z, facing +z (dir 1) or -z (dir -1). */
-function archOpening(frame: Batch, hole: Batch, holeTop: Batch, frameTop: Batch, x: number, z: number, w: number, h: number, dir: 1 | -1): void {
+export function archOpening(frame: Batch, hole: Batch, holeTop: Batch, frameTop: Batch, x: number, z: number, w: number, h: number, dir: 1 | -1): void {
   const fz = z + dir * 0.03;
   const hz = z + dir * 0.06;
   frame.add(at(x, (h + 0.4) / 2, fz, w + 0.9, h + 0.4, 0.06));
