@@ -2,6 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import landmarks from '../data/build/walled/landmarks.json';
 import { buildLandmarks, type LandmarkPlacement } from '../src/landmarks/registry';
+import { TRIPOLIA, tripolia } from '../src/landmarks/tripolia';
 import { ISARLAT, ISARLAT_SITE, isarlat, isarlatHeight, isarlatParts, shaftWidth } from '../src/landmarks/isarlat';
 
 const placements = landmarks.landmarks as unknown as LandmarkPlacement[];
@@ -14,6 +15,37 @@ function worldCentres(def: Parameters<typeof buildLandmarks>[1][number]): Vector
     for (const b of batches) for (const m of b.matrices) out.push(new Vector3().setFromMatrixPosition(m));
   });
   return out;
+}
+
+/** Even-odd point-in-ring test (data coords). */
+function inside(ring: number[][], x: number, y: number): boolean {
+  let c = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+
+/** Distance from a point to a ring's edges. */
+function edgeDist(ring: number[][], x: number, y: number): number {
+  let d = Infinity;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[j];
+    const [bx, by] = ring[i];
+    const l2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2));
+    d = Math.min(d, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
+  }
+  return d;
+}
+
+/** Share of a landmark's instance centres inside its reserved plot (facade ornaments may overhang by `slack` m). */
+function shareInPlot(def: Parameters<typeof buildLandmarks>[1][number], slack = 1.5): number {
+  const ring = placementOf(def.id).reserved![0];
+  const c = worldCentres(def);
+  return c.filter((v) => inside(ring, v.x, -v.z) || edgeDist(ring, v.x, -v.z) < slack).length / c.length;
 }
 
 describe('Isarlat', () => {
@@ -38,5 +70,16 @@ describe('Isarlat', () => {
     const b = isarlatParts().flatMap((b) => b.matrices);
     expect(a.length).toBe(b.length);
     a.forEach((m: Matrix4, i) => expect(m.equals(b[i])).toBe(true));
+  });
+});
+
+describe('Tripolia Gate', () => {
+  it('has three passages, the middle one tallest', () => {
+    expect(TRIPOLIA.midArch[1]).toBeGreaterThan(TRIPOLIA.sideArch[1]);
+    expect(TRIPOLIA.midArch[0]).toBeGreaterThan(TRIPOLIA.sideArch[0]);
+  });
+
+  it('sits in the OSM city_gate footprint', () => {
+    expect(shareInPlot(tripolia)).toBeGreaterThan(0.95);
   });
 });
