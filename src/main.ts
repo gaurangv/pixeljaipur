@@ -11,9 +11,9 @@ import { LANDMARKS } from './landmarks';
 import { buildLandmarks, type LandmarkPlacement } from './landmarks/registry';
 import { cameraBasis, createCamera, normalizeRot, screenToRay, updateCamera, type ScreenView } from './render/camera';
 import { setDitherCell, toonDither } from './render/materials';
-import { clampLevel, cssPerTexel as cssPerTexelFor, DEFAULT_LEVEL, levelFromHashZoom, mppForLevel, upscaleFor } from './render/zoomLevels';
+import { clampLevel, cssPerTexel as cssPerTexelFor, DEFAULT_LEVEL, FAR_LEVEL, levelFromHashZoom, mppForLevel, upscaleFor } from './render/zoomLevels';
 import { PixelPass } from './render/pixelPass';
-import { addLighting } from './sky/light';
+import { addLighting, setShadowExtent } from './sky/light';
 import { InfoCard } from './ui/infoCard';
 import { Pins } from './ui/pins';
 import { Search, type SearchEntry } from './ui/search';
@@ -25,9 +25,10 @@ import { bounds, buildBase } from './world/base';
 import { buildDressing } from './world/dressing';
 import type { Pt } from './world/geometry';
 import { buildFootprints, loadSlice } from './world/footprints';
-import { ChunkManager, type CityIndex } from './world/chunks';
+import { ChunkManager, viewGroundRect, type ChunkDetail, type CityIndex } from './world/chunks';
 import { withPoolSink } from './world/instancing';
 import { InstancePools } from './world/pools';
+import { MeshPools, withMeshSink } from './world/meshPools';
 import { pickPlace } from './world/picking';
 import { buildRoofs } from './world/roofs';
 import { buildTrees, placeTrees } from './world/trees';
@@ -68,7 +69,7 @@ const crisp = (() => {
     return false;
   }
 })();
-const upscaleNow = () => upscaleFor(cssPerTexelFor(window.innerWidth, crisp), window.devicePixelRatio || 1);
+const upscaleNow = (level: number) => upscaleFor(cssPerTexelFor(level, window.innerWidth, crisp), window.devicePixelRatio || 1);
 const defaultZoom = DEFAULT_LEVEL; // hash `z` is now the level
 
 // --- Whole-city mode (Phase 3): data/build/walled/ streamed in 256 m chunks. `?slice=slice1` = old single slice.
@@ -100,7 +101,7 @@ const initialLevel = clampLevel(num('level') ?? (fromHash.zoom !== undefined ? l
 const state = {
   level: initialLevel,
   mpp: fixedMode ? (num('mpp') ?? 0.33) : mppForLevel(initialLevel),
-  zoom: fixedMode ? Math.min(MAX_ZOOM, Math.max(1, Math.round(num('zoom') ?? upscaleNow()))) : upscaleNow(),
+  zoom: fixedMode ? Math.min(MAX_ZOOM, Math.max(1, Math.round(num('zoom') ?? upscaleNow(initialLevel)))) : upscaleNow(initialLevel),
   rot: normalizeRot(num('rot') ?? view.rot),
   // three.js world: +x east, -z north
   target: new Vector3(num('x') ?? view.x, 0, -(num('y') ?? view.y)),
@@ -119,6 +120,7 @@ const clock = new Clock((tParam && parseIST(tParam)) || (shotMode ? parseIST(SHO
 const events = new EventBus();
 const systems = new Systems(registerSystems());
 let ctx: WorldContext | null = null;
+let cityPools: InstancePools | undefined;
 
 declare global {
   interface Window {
@@ -163,10 +165,22 @@ sunRig.name = 'sunRig';
 scene.add(sunRig);
 sunRig.add(sun);
 sunRig.add(sun.target);
-const SHADOW_STEP = 64;
+/** Shadow box half-size (m) and the rig step; both grow with the view when zoomed out. */
+let shadowExtent = 360;
+let shadowStep = 64;
+function fitShadows(): void {
+  const r = viewGroundRect(screenView());
+  const ext = Math.max(360, Math.ceil(Math.hypot(r.x1 - r.x0, r.y1 - r.y0) / 2 / 64) * 64 + 64);
+  if (ext === shadowExtent) return;
+  shadowExtent = ext;
+  shadowStep = Math.max(64, Math.round(ext / 6 / 64) * 64);
+  setShadowExtent(sun, ext);
+  sun.shadow.needsUpdate = true;
+  renderer.shadowMap.needsUpdate = true;
+}
 function followShadows(): boolean {
-  const cx = Math.round(state.target.x / SHADOW_STEP) * SHADOW_STEP;
-  const cz = Math.round(state.target.z / SHADOW_STEP) * SHADOW_STEP;
+  const cx = Math.round(state.target.x / shadowStep) * shadowStep;
+  const cz = Math.round(state.target.z / shadowStep) * shadowStep;
   if (cx === sunRig.position.x && cz === sunRig.position.z) return false;
   sunRig.position.set(cx, 0, cz);
   sunRig.updateMatrixWorld(true);
@@ -237,6 +251,7 @@ function openPlace(id: string, opener: HTMLElement | null = null, move = true) {
 
 function resize() {
   pixel.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, state.zoom);
+  fitShadows();
 }
 
 function frame() {
@@ -277,7 +292,8 @@ function loop(t = 0) {
     }
     dirty = true;
   }
-  if (chunks && chunks.tick(1)) dirty = true; // build at most one streamed chunk per frame
+  // Build streamed chunks within ~8 ms per frame (at least one), so a whole-city refill doesn't crawl.
+  if (chunks && chunks.tick(Infinity, 8)) dirty = true;
   if (dirty) {
     frame();
     dirty = false;
@@ -324,9 +340,16 @@ function zoomBy(steps: number, anchorX = window.innerWidth / 2, anchorY = window
 function setLevel(level: number) {
   state.level = clampLevel(level);
   state.mpp = mppForLevel(state.level);
-  state.zoom = upscaleNow();
+  state.zoom = upscaleNow(state.level);
   applyOutline();
   setDitherCell(state.mpp);
+  chunks?.setDetail(chunkDetail());
+}
+
+/** Far out, chunks drop details smaller than a texel (fixed screenshot mode goes by mpp). */
+function chunkDetail(): ChunkDetail {
+  const far = fixedMode ? state.mpp >= mppForLevel(FAR_LEVEL) : state.level <= FAR_LEVEL;
+  return far ? 'far' : 'full';
 }
 
 function setZoom(z: number) {
@@ -409,7 +432,7 @@ window.addEventListener('keydown', (e) => {
   invalidate();
 });
 window.addEventListener('resize', () => {
-  if (!fixedMode) state.zoom = upscaleNow();
+  if (!fixedMode) state.zoom = upscaleNow(state.level);
   resize();
   dirty = true;
 });
@@ -440,31 +463,39 @@ async function startCity(index: CityIndex) {
   clampTarget(state.target);
   const pools = new InstancePools();
   scene.add(pools.group);
-  const buildChunk = (id: string, data: FootprintCollection) => {
+  cityPools = pools;
+  const meshPools = new MeshPools();
+  scene.add(meshPools.group);
+  /** Pool owner per chunk AND detail, so a chunk rebuilt at the other detail never clashes. */
+  const owner = (id: string, detail: ChunkDetail = 'full') => `${id}:${detail}`;
+  const buildChunk = (id: string, data: FootprintCollection, detail: ChunkDetail) => {
+    const o = owner(id, detail);
     return withPoolSink(
-      (batches) => pools.add(id, batches),
-      () => {
+      (batches) => pools.add(o, batches),
+      () => withMeshSink((key, mesh) => meshPools.add(o, key, mesh), () => {
         const g = new Group();
-        g.name = `chunk:${id}`;
-        g.add(buildFootprints(data, { skip: ['building'], mpp: state.mpp }));
-        const houses = buildShopHouses(data, seed);
+        g.name = `chunk:${id}:${detail}`;
+        const far = detail === 'far';
+        // Far out: ground, plain walls and trees only (details would be smaller than a texel).
+        g.add(buildFootprints(data, { skip: far ? ['building', 'kerb'] : ['building'], mpp: state.mpp }));
+        const houses = buildShopHouses(data, seed, { far });
         g.add(houses.group);
-        g.add(buildRoofs(houses.specs, seed));
+        if (!far) g.add(buildRoofs(houses.specs, seed));
         g.add(buildTrees(placeTrees(data, seed), seed));
-        g.add(buildDressing(houses.specs, data, seed));
+        if (!far) g.add(buildDressing(houses.specs, data, seed));
         scene.add(g);
-        return { group: g, specs: houses.specs, data };
-      },
+        return { group: g, specs: houses.specs, data, detail };
+      }),
     );
   };
   chunks = new ChunkManager({
     index,
     urlFor: (id) => chunkUrls[id],
-    build: (id, data) => {
+    build: (id, data, detail) => {
       data.properties = { ...(data.properties ?? {}), boundary: index.boundary, reserved: reservedRings };
       const t0 = performance.now();
       try {
-        return buildChunk(id, data);
+        return buildChunk(id, data, detail);
       } finally {
         buildMs.push(performance.now() - t0);
       }
@@ -472,7 +503,8 @@ async function startCity(index: CityIndex) {
     dispose: (id, built) => {
       scene.remove(built.group);
       built.group.traverse((o) => (o as Mesh).geometry?.dispose());
-      pools.remove(id);
+      pools.remove(owner(id, built.detail));
+      meshPools.remove(owner(id, built.detail));
     },
     onLoad: (id, built) => {
       systems.chunk(id, 'load', built);
@@ -481,6 +513,7 @@ async function startCity(index: CityIndex) {
     },
     onUnload: (id, built) => systems.chunk(id, 'unload', built),
   });
+  chunks.setDetail(chunkDetail());
   if (shotMode) await chunks.loadAll(screenView());
   else chunks.setView(screenView());
   // Hand-built landmarks: few and always loaded; instanced parts share the city pools.
@@ -548,6 +581,7 @@ async function start() {
     params,
     seed,
     shot: shotMode,
+    cityPools,
   };
   await systems.init(ctx);
   // Chunks built before the systems existed (screenshot mode loads them up front): replay.

@@ -28,7 +28,7 @@ Status 2026-11-27: step 1 (whole walled city, streamed in 256 m chunks) is merge
 
 ## Constraints every stream keeps
 
-- Colours only from the palette; 2:1 dimetric; pixel look must hold at every detail level (`src/render/zoomLevels.ts`).
+- Colours only from the palette; 2:1 dimetric; pixel look must hold at every detail level (`src/render/zoomLevels.ts`). Since the zoom-out work, levels -1..-4 draw 1 CSS px texels: check the landmark at `level=-1` too (`npm run shots -- --mpp 0.5 --q "level=-1&x=..&y=.."`). At levels <= -2 generic chunks drop details, but landmarks are always built in full, so keep them cheap.
 - **Never create geometry per call in a builder** (city `InstancePools`; see CLAUDE.md "City streaming"). Repeated parts (merlons, chhatris, arches) are instanced.
 - Draw calls: total stays at most 150 in `npm run shots` (city views run ~45–95 now). Give each stream a budget (suggest +10 each).
 - Shot mode deterministic. Check with `npx tsc --noEmit`, `npm test`, `npm run shots` (plus close-ups at the landmark: `-- --mpp 0.25 --q "x=..&y=.."`), `npm run build && npm run size`, `npm run travel -- --gpu`.

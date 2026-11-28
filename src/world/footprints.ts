@@ -2,6 +2,7 @@ import { BufferGeometry, Group, Material, Matrix4, Mesh, Path, Quaternion, Shape
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toon, toonDither } from '../render/materials';
 import { Batch, buildPooled, unitBox } from './instancing';
+import { poolMesh } from './meshPools';
 import type { PaletteKey } from '../render/palette';
 
 /** Feature kinds written by scripts/fetch_osm.py. */
@@ -126,7 +127,7 @@ export function buildFootprints(data: FootprintCollection, { skip = [] as Footpr
     mesh.name = kind;
     mesh.rotation.x = -Math.PI / 2; // shape XY plane -> ground XZ plane
     mesh.position.y = LAYERS[kind].y;
-    group.add(mesh);
+    if (!poolMesh(`ground:${kind}`, mesh)) group.add(mesh);
   }
   if (!skip.includes('kerb')) {
     const kerbs = buildKerbs(data);

@@ -126,12 +126,14 @@ export function createDayCycle(): System {
 
     onChunk(id, type, chunk, ctx) {
       if (type === 'load') {
-        addSet(id, buildCityLights(chunk.specs, chunk.data, ctx.seed), ctx);
+        const city = ctx.cityPools ? { pools: ctx.cityPools, owner: `lights:${id}` } : undefined;
+        addSet(id, buildCityLights(chunk.specs, chunk.data, ctx.seed, city), ctx);
       } else {
         const set = sets.get(id);
         if (!set) return;
         sets.delete(id);
         ctx.scene.remove(set.lights.group);
+        ctx.cityPools?.remove(`lights:${id}`);
         set.lights.group.traverse((o) => (o as { geometry?: { dispose(): void } }).geometry?.dispose());
       }
     },

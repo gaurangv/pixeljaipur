@@ -17,6 +17,7 @@ import { toonVertex } from '../render/materials';
 import { palette, type PaletteKey } from '../render/palette';
 import type { FootprintCollection, FootprintFeature } from './footprints';
 import { at, Batch, buildPooled, unitBox, unitDome } from './instancing';
+import { poolMesh } from './meshPools';
 import { chance, int, pick, rngFor, type Rng } from './rng';
 
 /*
@@ -238,6 +239,8 @@ export interface ShopHouseStats {
 export function buildShopHouses(
   data: FootprintCollection,
   worldSeed = 1,
+  /** Zoomed far out: walls only, no facade details (they are smaller than a texel there). */
+  { far = false } = {},
 ): { group: Group; specs: ShopHouseSpec[]; stats: ShopHouseStats } {
   const specs = data.features
     .filter((f) => f.properties.kind === 'building')
@@ -263,6 +266,7 @@ export function buildShopHouses(
   for (const s of specs) {
     const g = wallGeometry(s);
     if (g) walls.push(g);
+    if (far) continue;
 
     for (const f of s.fronts) {
       const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]);
@@ -341,7 +345,7 @@ export function buildShopHouses(
     mesh.name = 'walls';
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    group.add(mesh);
+    if (!poolMesh('walls', mesh)) group.add(mesh);
   }
   const all = Object.values(batches);
   const instances = all.reduce((n, b) => n + b.matrices.length, 0);

@@ -1,18 +1,9 @@
-import {
-  AdditiveBlending,
-  CircleGeometry,
-  Color,
-  Group,
-  InstancedMesh,
-  Matrix4,
-  MeshBasicMaterial,
-  Quaternion,
-  Vector3,
-} from 'three';
+import { AdditiveBlending, CircleGeometry, Color, Group, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type InstancedMesh } from 'three';
 import { palette, type PaletteKey } from '../render/palette';
 import type { FootprintCollection } from '../world/footprints';
 import { pointInRing } from '../world/geometry';
-import { Batch, unitBox } from '../world/instancing';
+import { Batch, buildPooled, unitBox } from '../world/instancing';
+import type { InstancePools } from '../world/pools';
 import { chance, pick, range, rngFor } from '../world/rng';
 import { FLOOR_H, GROUND_FLOOR_H, onFace, type ShopHouseSpec } from '../world/shopHouse';
 import { lightThresholds, type LightKind } from './sunModel';
@@ -27,6 +18,13 @@ import { lightThresholds, type LightKind } from './sunModel';
  */
 
 type Pt = [number, number];
+
+/** Shared (module-level) so every chunk's lights land in the same city-wide instance pools. */
+const GLOW_MAT = new MeshBasicMaterial({ color: 0xffffff });
+GLOW_MAT.name = 'sky:glow';
+const POOL_MAT = new MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: AdditiveBlending, depthWrite: false });
+POOL_MAT.name = 'sky:pool';
+const POOL_GEO = new CircleGeometry(1, 8);
 
 const WINDOW_GLOWS: PaletteKey[] = ['glowWindow', 'glowWindow', 'glowWindow', 'glowWindow', 'glowWindow', 'glowWindowWarm', 'glowWindowWarm', 'glowWindowCool'];
 /** Share of windows that ever light up (front, side). */
@@ -76,7 +74,16 @@ function poolMatrix(x: number, y: number, r: number, lift: number): Matrix4 {
   return new Matrix4().compose(new Vector3(x, lift, -y), _flat, new Vector3(r, r, 1));
 }
 
-export function buildCityLights(specs: ShopHouseSpec[], data: FootprintCollection, worldSeed = 1): CityLights {
+/**
+ * `city`: in city mode, put the instances into the city-wide pools under `owner` (the chunk id),
+ * so lights cost no draw calls per chunk. Without it, the lights are meshes in `group`.
+ */
+export function buildCityLights(
+  specs: ShopHouseSpec[],
+  data: FootprintCollection,
+  worldSeed = 1,
+  city?: { pools: InstancePools; owner: string },
+): CityLights {
   const glows: Inst[] = [];
   const pools: PoolInst[] = [];
   const logical: Logical[] = [];
@@ -209,66 +216,77 @@ export function buildCityLights(specs: ShopHouseSpec[], data: FootprintCollectio
   const group = new Group();
   group.name = 'cityLights';
 
-  const glowMat = new MeshBasicMaterial({ color: 0xffffff });
-  glowMat.name = 'sky:glow';
-  const glowMesh = new InstancedMesh(unitBox, glowMat, Math.max(1, glows.length));
-  glowMesh.name = 'cityLights:glow';
-  glowMesh.castShadow = false;
-  glowMesh.receiveShadow = false;
-  glowMesh.count = glows.length;
+  // Instances start hidden (zero scale); write() below shows and colours them.
+  const glowB = new Batch('cityLights:glow', unitBox, 'lampOff', false, GLOW_MAT);
+  for (let i = 0; i < glows.length; i++) glowB.add(_zero.clone());
+  const poolB = new Batch('cityLights:pools', POOL_GEO, 'lampOff', false, POOL_MAT);
+  for (let i = 0; i < pools.length; i++) poolB.add(_zero.clone());
 
-  const poolMat = new MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: AdditiveBlending, depthWrite: false });
-  poolMat.name = 'sky:pool';
-  const poolMesh = new InstancedMesh(new CircleGeometry(1, 8), poolMat, Math.max(1, pools.length));
-  poolMesh.name = 'cityLights:pools';
-  poolMesh.castShadow = false;
-  poolMesh.receiveShadow = false;
-  poolMesh.count = pools.length;
-
-  if (glows.length) group.add(glowMesh);
-  if (pools.length) group.add(poolMesh);
-  const postMesh = posts.build();
-  if (postMesh) group.add(postMesh);
+  type Slot = { mesh: InstancedMesh; start: number } | null;
+  let glowAt: () => Slot;
+  let poolAt: () => Slot;
+  if (city) {
+    city.pools.add(city.owner, [glowB, poolB, posts]);
+    glowAt = () => city.pools.slot(city.owner, glowB);
+    poolAt = () => city.pools.slot(city.owner, poolB);
+  } else {
+    const glowMesh = glowB.build();
+    const poolMesh = poolB.build();
+    if (glowMesh) {
+      glowMesh.frustumCulled = false;
+      group.add(glowMesh);
+    }
+    if (poolMesh) {
+      poolMesh.frustumCulled = false;
+      group.add(poolMesh);
+    }
+    for (const m of buildPooled([posts], 'lampPost')) group.add(m);
+    glowAt = () => (glowMesh ? { mesh: glowMesh, start: 0 } : null);
+    poolAt = () => (poolMesh ? { mesh: poolMesh, start: 0 } : null);
+  }
   stats.drawMeshes = group.children.length;
 
   // Start with everything off.
   const last = new Float32Array(logical.length).fill(-1);
   const black = new Color(0, 0, 0);
   const write = (levels: Float32Array, force: boolean) => {
+    const gs = glowAt();
+    const ps = poolAt();
     let g = false;
     let p = false;
     for (let i = 0; i < logical.length; i++) {
       const v = levels[i];
       if (!force && v === last[i]) continue;
       last[i] = v;
-      for (const gi of logical[i].glow) {
-        const inst = glows[gi];
-        glowMesh.setMatrixAt(gi, v > 0 || inst.keepOff ? inst.matrix : _zero);
-        glowMesh.setColorAt(gi, _c.copy(inst.off).lerp(inst.on, v));
-        g = true;
+      if (gs) {
+        for (const gi of logical[i].glow) {
+          const inst = glows[gi];
+          gs.mesh.setMatrixAt(gs.start + gi, v > 0 || inst.keepOff ? inst.matrix : _zero);
+          gs.mesh.setColorAt(gs.start + gi, _c.copy(inst.off).lerp(inst.on, v));
+          g = true;
+        }
       }
-      for (const pi of logical[i].pools) {
-        const inst = pools[pi];
-        poolMesh.setMatrixAt(pi, v > 0 ? inst.matrix : _zero);
-        poolMesh.setColorAt(pi, _c.copy(black).lerp(inst.on, v));
-        p = true;
+      if (ps) {
+        for (const pi of logical[i].pools) {
+          const inst = pools[pi];
+          ps.mesh.setMatrixAt(ps.start + pi, v > 0 ? inst.matrix : _zero);
+          ps.mesh.setColorAt(ps.start + pi, _c.copy(black).lerp(inst.on, v));
+          p = true;
+        }
       }
     }
-    if (g) {
-      glowMesh.instanceMatrix.needsUpdate = true;
-      if (glowMesh.instanceColor) glowMesh.instanceColor.needsUpdate = true;
-    }
-    if (p) {
-      poolMesh.instanceMatrix.needsUpdate = true;
-      if (poolMesh.instanceColor) poolMesh.instanceColor.needsUpdate = true;
-    }
+    // Upload only this owner's slot range (the city pools are shared by every chunk).
+    const flush = (sl: NonNullable<Slot>, n: number) => {
+      sl.mesh.instanceMatrix.addUpdateRange(sl.start * 16, n * 16);
+      sl.mesh.instanceMatrix.needsUpdate = true;
+      if (sl.mesh.instanceColor) {
+        sl.mesh.instanceColor.addUpdateRange(sl.start * 3, n * 3);
+        sl.mesh.instanceColor.needsUpdate = true;
+      }
+    };
+    if (g && gs) flush(gs, glows.length);
+    if (p && ps) flush(ps, pools.length);
   };
-  write(new Float32Array(logical.length), true);
-  // Bounds from the full (lit) layout, so frustum culling never drops lights.
-  const tmp = new Float32Array(logical.length).fill(1);
-  write(tmp, true);
-  glowMesh.computeBoundingSphere();
-  poolMesh.computeBoundingSphere();
   write(new Float32Array(logical.length), true);
 
   return { group, count: logical.length, thresholds, apply: (levels) => write(levels, false), stats };

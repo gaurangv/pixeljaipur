@@ -147,8 +147,8 @@ Goal: the whole walled city, with the hand-built quality kept where people look 
 
 **Systems**
 
-- [ ] Chunked world: split the city into roughly 250 m chunks and stream them in as the camera moves
-- [ ] Instancing and level of detail: far chunks become simple boxes with baked colour
+- [x] Chunked world: split the city into roughly 250 m chunks and stream them in as the camera moves
+- [x] Instancing and level of detail: far chunks become simple boxes with baked colour (zoom levels <= -2; city-wide instance and mesh pools)
 - [ ] Generator v2: block-type rules (havelis with courtyards, temple-front shops, rooftop water tanks and satellite dishes)
 - [ ] Heights: OSM levels where they exist, otherwise rule-based (2–4 storeys in bazaars)
 - [ ] Search box and a mini-map of the nine-block grid

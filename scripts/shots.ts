@@ -1,6 +1,6 @@
 /**
  * Screenshot the scene for every pixel scale and rotation.
- *   npm run shots                 -> tests/shots/mpp{0.33,0.5,1}-rot{0..3}.png
+ *   npm run shots                 -> tests/shots/mpp{0.33,0.5,1}-rot{0..3}.png + level*-*.png (zoom-out levels)
  *   npm run shots -- --mpp 0.5    -> only that scale
  *   npm run shots -- --mpp 0.5 --rot 2 --q "zoom=6&x=10&y=20"  -> one close-up
  * Uses a Vite dev server and headless Chrome (installed Chrome first, then Playwright's Chromium) with SwiftShader WebGL.
@@ -56,6 +56,22 @@ try {
   }
 
   if (!only && !extra) {
+    // Zoom-out levels (detail zoom): finer texels, far chunk detail, the whole walled city at -4.
+    for (const [name, q] of [
+      ['level0-centre', 'level=0&x=-150&y=250'],
+      ['level-1-centre', 'level=-1&x=-150&y=250'],
+      ['level-2-centre', 'level=-2&x=-150&y=250'],
+      ['level-4-city', 'level=-4&x=50&y=740'],
+      ['level-4-city-night', 'level=-4&x=50&y=740&t=2026-01-14T20:00'],
+    ]) {
+      await page.goto(`${base}?shot=1&rot=0&${q}`);
+      await page.waitForFunction(() => window.__pjReady === true, null, { timeout: 60_000 });
+      const file = resolve(outDir, `${name}.png`);
+      await page.screenshot({ path: file });
+      const st = await page.evaluate(() => window.__pjStats);
+      console.log('saved', file, st ? `calls=${st.calls} tris=${st.triangles} ms=${st.ms.toFixed(1)}` : '');
+      if (st && st.calls > MAX_DRAW_CALLS) failures.push(`${file}: ${st.calls} draw calls > ${MAX_DRAW_CALLS}`);
+    }
     // Phone check: default view (Hawa Mahal) on a 390x844 touch screen at 3x DPR.
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
     await phone.goto(`${base}?shot=1`);

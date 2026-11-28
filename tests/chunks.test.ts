@@ -81,6 +81,50 @@ describe('ChunkManager', () => {
   });
 });
 
+describe('ChunkManager detail', () => {
+  const ids = ['0_0', '1_0'];
+  const index: CityIndex = { chunkSize: 256, boundary: [], chunks: ids.map((id) => ({ id, cx: +id[0], cy: +id[2], buildings: 1, bytes: 1 })) };
+  const data: FootprintCollection = { type: 'FeatureCollection', features: [] };
+
+  it('rebuilds loaded chunks at the new detail, swapping old for new (load before dispose)', async () => {
+    const log: string[] = [];
+    const m = new ChunkManager({
+      index,
+      urlFor: (id) => `/c/${id}.json`,
+      fetchJson: async () => data,
+      build: (id, d, detail) => {
+        log.push(`build ${id} ${detail}`);
+        return { group: new Group(), specs: [], data: d, detail };
+      },
+      dispose: (id, b) => log.push(`dispose ${id} ${b.detail}`),
+    });
+    await m.loadAll(view(128, 128));
+    expect(log.sort()).toEqual(['build 0_0 full', 'build 1_0 full']);
+    log.length = 0;
+    m.setDetail('far');
+    expect(m.busy).toBe(true);
+    while (m.tick(1));
+    expect(m.busy).toBe(false);
+    expect(log).toHaveLength(4);
+    for (const id of ids) expect(log.indexOf(`build ${id} far`)).toBeLessThan(log.indexOf(`dispose ${id} full`));
+  });
+
+  it('a time budget still builds at least one chunk per tick', async () => {
+    let n = 0;
+    const m = new ChunkManager({
+      index,
+      urlFor: (id) => `/c/${id}.json`,
+      fetchJson: async () => data,
+      build: (_id, d) => (n++, { group: new Group(), specs: [], data: d }),
+      dispose: () => {},
+    });
+    await m.loadAll(view(128, 128));
+    m.setDetail('far');
+    expect(m.tick(Infinity, -1)).toBe(true);
+    expect(n).toBe(3); // 2 initial + exactly 1 rebuild under a zero budget
+  });
+});
+
 describe('InstancePools', () => {
   const batch = (n: number, x: number) => {
     const b = new Batch('t', unitBox, 'terracotta');

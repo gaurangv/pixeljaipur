@@ -67,10 +67,15 @@ export function chunksInRect(rect: Rect, size: number): string[] {
   return out.sort((a, b) => a.d - b.d).map((o) => o.id);
 }
 
+/** How much a chunk builds: everything, or (zoomed far out) ground, plain walls and trees only. */
+export type ChunkDetail = 'full' | 'far';
+
 export interface BuiltChunk {
   group: Object3D;
   specs: ShopHouseSpec[];
   data: FootprintCollection;
+  /** The detail it was built with (default 'full'). */
+  detail?: ChunkDetail;
 }
 
 export interface ChunkManagerOptions {
@@ -78,7 +83,7 @@ export interface ChunkManagerOptions {
   /** URL of a chunk's JSON (undefined: the chunk has no data, e.g. outside the walls). */
   urlFor(id: string): string | undefined;
   /** Build meshes for a chunk (and add them to the scene). */
-  build(id: string, data: FootprintCollection): BuiltChunk;
+  build(id: string, data: FootprintCollection, detail: ChunkDetail): BuiltChunk;
   /** Remove a chunk from the scene and free its memory. */
   dispose(id: string, built: BuiltChunk): void;
   onLoad?(id: string, built: BuiltChunk): void;
@@ -96,6 +101,7 @@ export class ChunkManager {
   private readonly fetching = new Set<string>();
   private wanted: string[] = [];
   private keep = new Set<string>();
+  private detail: ChunkDetail = 'full';
 
   constructor(private readonly o: ChunkManagerOptions) {
     this.known = new Set(o.index.chunks.map((c) => c.id));
@@ -113,9 +119,17 @@ export class ChunkManager {
     for (const [id, b] of this.loaded) fn(id, b);
   }
 
-  /** Still fetching or building chunks the view needs. */
+  /** Still fetching or building chunks the view needs (or rebuilding them at the current detail). */
   get busy(): boolean {
-    return this.wanted.some((id) => !this.loaded.has(id));
+    return this.wanted.some((id) => (this.loaded.get(id)?.detail ?? 'full') !== this.detail || !this.loaded.has(id));
+  }
+
+  /**
+   * Switch chunk detail. Loaded chunks are rebuilt in place over the next ticks (the old
+   * build stays visible until its replacement exists), nearest to the view first.
+   */
+  setDetail(d: ChunkDetail): void {
+    this.detail = d;
   }
 
   setView(v: ScreenView): void {
@@ -143,19 +157,38 @@ export class ChunkManager {
       .finally(() => this.fetching.delete(id));
   }
 
-  /** Start fetches (up to 6 at once) and build at most `maxBuilds` chunks. Returns true if anything was built. */
-  tick(maxBuilds = 1): boolean {
+  /**
+   * Start fetches (up to 6 at once), then build: missing chunks first, then chunks built at the
+   * other detail. Stops after `maxBuilds` builds or `budgetMs` of building (at least one build).
+   * Returns true if anything was built.
+   */
+  tick(maxBuilds = 1, budgetMs = Infinity): boolean {
     for (const id of this.wanted) {
       if (this.fetching.size >= 6) break;
       if (!this.loaded.has(id) && !this.ready.has(id)) this.fetchOne(id);
     }
+    const t0 = performance.now();
     let built = 0;
+    const more = () => built < maxBuilds && (built === 0 || performance.now() - t0 < budgetMs);
     for (const id of this.wanted) {
-      if (built >= maxBuilds) break;
+      if (!more()) break;
       const data = this.ready.get(id);
       if (!data || this.loaded.has(id)) continue;
       this.ready.delete(id);
-      const b = this.o.build(id, data);
+      const b = this.o.build(id, data, this.detail);
+      b.detail ??= this.detail;
+      this.loaded.set(id, b);
+      this.o.onLoad?.(id, b);
+      built++;
+    }
+    for (const id of this.wanted) {
+      if (!more()) break;
+      const old = this.loaded.get(id);
+      if (!old || (old.detail ?? 'full') === this.detail) continue;
+      const b = this.o.build(id, old.data, this.detail);
+      b.detail ??= this.detail;
+      this.o.onUnload?.(id, old);
+      this.o.dispose(id, old);
       this.loaded.set(id, b);
       this.o.onLoad?.(id, b);
       built++;

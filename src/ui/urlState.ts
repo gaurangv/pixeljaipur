@@ -1,6 +1,6 @@
 /**
  * Shareable view state in the URL hash, like isometricmumbai.com: #z/x/y/rot
- *   z    integer zoom (upscale factor)
+ *   z    detail zoom level (-4..6; values 7..16 are pre-detail-zoom upscale links)
  *   x,y  camera target in local metres (east, north), 1 decimal
  *   rot  snap rotation 0..3
  *   place optional open info card id, e.g. #3/37/144/0/hawa-mahal
@@ -20,10 +20,10 @@ export function formatHash(v: ViewState): string {
 }
 
 export function parseHash(hash: string): Partial<ViewState> | null {
-  const m = /^#?(\d+)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)(?:\/(\d)(?:\/([a-z0-9-]{1,64}))?)?$/.exec(hash.trim());
+  const m = /^#?(-?\d+)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)(?:\/(\d)(?:\/([a-z0-9-]{1,64}))?)?$/.exec(hash.trim());
   if (!m) return null;
   const zoom = Number(m[1]);
-  if (zoom < 0 || zoom > 16) return null;
+  if (zoom < -4 || zoom > 16) return null;
   const out: Partial<ViewState> = { zoom, x: Number(m[2]), y: Number(m[3]) };
   if (m[4] !== undefined) out.rot = Number(m[4]) % 4;
   if (m[5] !== undefined) out.place = m[5];

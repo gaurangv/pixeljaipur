@@ -4,6 +4,7 @@ import type { ScreenView } from '../render/camera';
 import type { Place } from '../ui/places';
 import type { FootprintCollection } from '../world/footprints';
 import type { ShopHouseSpec } from '../world/shopHouse';
+import type { InstancePools } from '../world/pools';
 import type { Clock, WorldTime } from './clock';
 import type { EventBus } from './events';
 
@@ -37,6 +38,11 @@ export interface WorldContext {
   seed: number;
   /** Screenshot mode: everything must be deterministic, no network, no audio. */
   shot: boolean;
+  /**
+   * City mode: the city-wide instance pools. Per-chunk instanced things (e.g. night lights)
+   * go here under their own owner id, so they cost no draw calls per chunk.
+   */
+  cityPools?: InstancePools;
 }
 
 export interface System {
