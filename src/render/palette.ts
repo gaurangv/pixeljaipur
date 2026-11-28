@@ -147,6 +147,13 @@ export const palette = {
   // --- end Audio UI (p2-sound) ---
 
   // --- Walls (p3-walls): add walls colours below this line only ---
+  wallPink: 0xdc7c6c, // city wall wash: a touch rosier than house terracotta so the ring reads
+  wallPinkShade: 0xb9654f, // parapets and bastion bands
+  wallPlinth: 0x9c5644, // weathered base course (rain splash darkens it)
+  wallCoping: 0xe6a084, // sun-bleached walkway and merlon tops
+  gateDark: 0x4a2a22, // deep arch soffits and blind niches
+  gateTrim: 0xf3e6cf, // lime-white outlines painted round arches and chhatri eaves
+  gateDome: 0xe8a58a, // chhatri cupolas
 
   // --- end Walls (p3-walls) ---
 

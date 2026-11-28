@@ -7,6 +7,7 @@ import type { LandmarkDef } from './registry';
 import { hawaMahal } from './hawaMahal';
 
 // --- p3-walls imports ---
+import { walls } from './walls';
 
 // --- p3-palace imports ---
 
@@ -18,6 +19,7 @@ export const LANDMARKS: LandmarkDef[] = [
   hawaMahal,
 
   // --- p3-walls landmarks ---
+  walls,
 
   // --- p3-palace landmarks ---
 
