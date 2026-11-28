@@ -1,0 +1,36 @@
+# AI-painted Jaipur: spike handoff
+
+Status 2026-11-28, branch `paint-spike` (not merged, not pushed). Plan agreed with the user: a hybrid map. The AI-painted city is the base layer, and our live three.js traffic, people, night lights and sun shadows are drawn on top in the same projection. Painted mode uses one rotation (rot 0); the pixel mode stays as a toggle. The plan also lives at `~/.claude/plans/mutable-chasing-peacock-of-c8057b1a-....md`.
+
+## User decisions
+- **Style:** try 3 on the same patches and show a comparison before choosing: (1) painterly gouache/watercolour, like Isometric NYC; (2) crisp illustration, like isometric-mumbai; (3) HD pixel art, eBoy-like.
+- **Compute:** the hosted API is **fal.ai** only. The user puts `FAL_KEY=...` in `.env` (git-ignored). Never print or commit the key.
+- **Combine:** hybrid overlay. Paint in soft daylight; time of day comes from a live colour grade plus overlays.
+- **Rotations:** one (rot 0).
+- **Spend:** ask before each paid batch, with an estimate. The spike is about $2–3.
+
+## Done (commit 5d36c64)
+- **`?paint=1` shot mode** (`src/main.ts`):
+  - Only the daycycle system runs (no traffic, people or pigeons).
+  - No pins, UI, credits or outline.
+  - `&shadows=0` drops cast shadows.
+  - `window.__pjPaint.view(0|1|2)` switches between colour, packed depth and edges.
+- **`PixelPass.setView()`** (`src/render/pixelPass.ts`): mode 1 packs depth into RGB (24 bit); mode 2 draws black depth-jump lines on white.
+- **`scripts/paint/export_controls.ts`** with `scripts/paint/patches.ts` covers 3 patches (hawa, palace, gate), each 1024² at 0.33 m/px. Per patch it writes `-colour`, `-colour-noshadow`, `-depth` and `-edges` PNGs into `data/paint/spike/controls/` (git-ignored). Run: `npx tsx scripts/paint/export_controls.ts`. The output has been checked and looks good.
+
+## Next
+1. **`scripts/paint/paint.ts`**: calls fal over sync HTTP. Read `FAL_KEY` from `.env` and cache results in `data/paint/spike/<style>/<model>/<patch>.png`. Candidate models, verified 2026-11-28:
+   - `POST https://fal.run/<model-id>` with headers `Authorization: Key $FAL_KEY` and JSON body = the model input. The response is `images[0].url`. Data URIs are said to work for image inputs; test this first.
+   - `fal-ai/flux-pro/kontext` ($0.04/image): `prompt`, `image_url`, `seed`, `guidance_scale` (3.5), `output_format: "png"`, `aspect_ratio: "1:1"`.
+   - `fal-ai/flux-general` ($0.075/MP): FLUX dev with `controlnet_unions: [{path, controls: [{control_image_url, control_mode: "depth"|"canny", conditioning_scale}]}]`, `image_size: {width: 1024, height: 1024}`, `num_inference_steps`, `seed`. It needs a ControlNet-union weights URL for `path` (for example the Shakker-Labs FLUX.1-dev-ControlNet-Union-Pro weights on Hugging Face); check this.
+   - Cheaper and newer models to try: `fal-ai/flux-2/edit` ($0.012/MP), `blackforestlabs/flux-3/edit-image` ($0.048), `fal-ai/nano-banana/edit` ($0.04). Check their schemas at `https://fal.ai/models/<id>/llms.txt`.
+2. **`scripts/paint/styles.ts`**: the 3 prompt presets (Pink City palette, lime-white borders, jharokhas, warm light; keep every building's shape and position).
+3. **`scripts/paint/fidelity.ts`**: edge overlap between each painted image and `-edges.png`, done in a Playwright page canvas because the project has no image library.
+4. **Comparison page**: a private Artifact with controls and styles × models side by side, a slider against the control, and an alignment overlay. The user then picks the style and model.
+5. After that, as in the plan: the tiling pipeline, then runtime painted mode (tile layer, depth-only occluders, shadow multiply, grade, lights), then polish. Add a DECISIONS.md line (this reverses "hand-built, not AI tiles").
+
+## Open items from the landmark round (master)
+- **Missing wall:** about 6 km of the south and east wall isn't in OSM and would need tracing by hand.
+- **Gates:** no labels or info cards yet.
+- **Diwan-i-Aam:** still a generic building.
+- **Minimap:** a stray view box at level -4.
