@@ -176,6 +176,12 @@ export const palette = {
   // --- end Palace (p3-palace) ---
 
   // --- Jantar (p3-jantar): add jantar colours below this line only ---
+  jmPlaster: 0xe8c98c, // the instruments' yellow lime plaster over rubble masonry
+  jmPlasterShade: 0xc9a46a, // quadrant supports, plinths, compound wall
+  jmMarble: 0xf4eee2, // white marble scale faces (quadrant bands, dials, bowls)
+  jmScale: 0x6e5844, // engraved hour lines and dark openings
+  jmMetal: 0x4a423c, // bronze / iron rings, rods and cross-wires
+  jmPaving: 0xd6bd92, // raised stone platforms
 
   // --- end Jantar (p3-jantar) ---
 

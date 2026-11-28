@@ -13,6 +13,7 @@ import { walls } from './walls';
 import { cityPalace } from './cityPalace';
 
 // --- p3-jantar imports ---
+import { jantarMantar } from './jantarMantar';
 
 // --- p3-temples imports ---
 
@@ -26,6 +27,7 @@ export const LANDMARKS: LandmarkDef[] = [
   cityPalace,
 
   // --- p3-jantar landmarks ---
+  jantarMantar,
 
   // --- p3-temples landmarks ---
 ];
