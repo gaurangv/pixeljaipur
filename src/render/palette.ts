@@ -186,6 +186,16 @@ export const palette = {
   // --- end Jantar (p3-jantar) ---
 
   // --- Temples (p3-temples): add temples colours below this line only ---
+  templePink: 0xdc8f70, // Isarlat / Tripolia / Govind Dev Ji wash (a touch warmer than terracotta)
+  templePinkShade: 0xb76a52,
+  templePinkDeep: 0x9a5442, // plinth bands, deep reveals
+  templeCream: 0xeedfc4, // Govind Dev Ji hall, chhatri pillars
+  templeCreamShade: 0xcdb999,
+  templeRoof: 0xd8c8a8, // the great flat roof of the satsang hall
+  templeArch: 0x5e3329, // shadowed arch openings and doorways
+  templeGold: 0xd9a441, // kalash finials
+  templeWater: 0x6c9fa8, // garden fountain basin
+  templeHedge: 0x587a3a, // clipped garden beds
 
   // --- end Temples (p3-temples) ---
 

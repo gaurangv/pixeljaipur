@@ -16,6 +16,9 @@ import { cityPalace } from './cityPalace';
 import { jantarMantar } from './jantarMantar';
 
 // --- p3-temples imports ---
+import { govindDevJi } from './govindDevJi';
+import { isarlat } from './isarlat';
+import { tripolia } from './tripolia';
 
 export const LANDMARKS: LandmarkDef[] = [
   hawaMahal,
@@ -30,4 +33,7 @@ export const LANDMARKS: LandmarkDef[] = [
   jantarMantar,
 
   // --- p3-temples landmarks ---
+  govindDevJi,
+  isarlat,
+  tripolia,
 ];
