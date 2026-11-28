@@ -17,6 +17,7 @@ import { toonVertex } from '../render/materials';
 import { palette, type PaletteKey } from '../render/palette';
 import type { FootprintCollection, FootprintFeature } from './footprints';
 import { at, Batch, buildPooled, unitBox, unitDome } from './instancing';
+import { poolMesh } from './meshPools';
 import { chance, int, pick, rngFor, type Rng } from './rng';
 
 /*
@@ -341,7 +342,7 @@ export function buildShopHouses(
     mesh.name = 'walls';
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    group.add(mesh);
+    if (!poolMesh('walls', mesh)) group.add(mesh);
   }
   const all = Object.values(batches);
   const instances = all.reduce((n, b) => n + b.matrices.length, 0);

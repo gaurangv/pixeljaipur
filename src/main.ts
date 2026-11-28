@@ -28,6 +28,7 @@ import { buildFootprints, loadSlice } from './world/footprints';
 import { ChunkManager, type CityIndex } from './world/chunks';
 import { withPoolSink } from './world/instancing';
 import { InstancePools } from './world/pools';
+import { MeshPools, withMeshSink } from './world/meshPools';
 import { pickPlace } from './world/picking';
 import { buildRoofs } from './world/roofs';
 import { buildTrees, placeTrees } from './world/trees';
@@ -440,10 +441,12 @@ async function startCity(index: CityIndex) {
   clampTarget(state.target);
   const pools = new InstancePools();
   scene.add(pools.group);
+  const meshPools = new MeshPools();
+  scene.add(meshPools.group);
   const buildChunk = (id: string, data: FootprintCollection) => {
     return withPoolSink(
       (batches) => pools.add(id, batches),
-      () => {
+      () => withMeshSink((key, mesh) => meshPools.add(id, key, mesh), () => {
         const g = new Group();
         g.name = `chunk:${id}`;
         g.add(buildFootprints(data, { skip: ['building'], mpp: state.mpp }));
@@ -454,7 +457,7 @@ async function startCity(index: CityIndex) {
         g.add(buildDressing(houses.specs, data, seed));
         scene.add(g);
         return { group: g, specs: houses.specs, data };
-      },
+      }),
     );
   };
   chunks = new ChunkManager({
@@ -473,6 +476,7 @@ async function startCity(index: CityIndex) {
       scene.remove(built.group);
       built.group.traverse((o) => (o as Mesh).geometry?.dispose());
       pools.remove(id);
+      meshPools.remove(id);
     },
     onLoad: (id, built) => {
       systems.chunk(id, 'load', built);
