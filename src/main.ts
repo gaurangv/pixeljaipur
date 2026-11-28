@@ -69,7 +69,7 @@ const crisp = (() => {
     return false;
   }
 })();
-const upscaleNow = () => upscaleFor(cssPerTexelFor(window.innerWidth, crisp), window.devicePixelRatio || 1);
+const upscaleNow = (level: number) => upscaleFor(cssPerTexelFor(level, window.innerWidth, crisp), window.devicePixelRatio || 1);
 const defaultZoom = DEFAULT_LEVEL; // hash `z` is now the level
 
 // --- Whole-city mode (Phase 3): data/build/walled/ streamed in 256 m chunks. `?slice=slice1` = old single slice.
@@ -101,7 +101,7 @@ const initialLevel = clampLevel(num('level') ?? (fromHash.zoom !== undefined ? l
 const state = {
   level: initialLevel,
   mpp: fixedMode ? (num('mpp') ?? 0.33) : mppForLevel(initialLevel),
-  zoom: fixedMode ? Math.min(MAX_ZOOM, Math.max(1, Math.round(num('zoom') ?? upscaleNow()))) : upscaleNow(),
+  zoom: fixedMode ? Math.min(MAX_ZOOM, Math.max(1, Math.round(num('zoom') ?? upscaleNow(initialLevel)))) : upscaleNow(initialLevel),
   rot: normalizeRot(num('rot') ?? view.rot),
   // three.js world: +x east, -z north
   target: new Vector3(num('x') ?? view.x, 0, -(num('y') ?? view.y)),
@@ -120,6 +120,7 @@ const clock = new Clock((tParam && parseIST(tParam)) || (shotMode ? parseIST(SHO
 const events = new EventBus();
 const systems = new Systems(registerSystems());
 let ctx: WorldContext | null = null;
+let cityPools: InstancePools | undefined;
 
 declare global {
   interface Window {
@@ -325,7 +326,7 @@ function zoomBy(steps: number, anchorX = window.innerWidth / 2, anchorY = window
 function setLevel(level: number) {
   state.level = clampLevel(level);
   state.mpp = mppForLevel(state.level);
-  state.zoom = upscaleNow();
+  state.zoom = upscaleNow(state.level);
   applyOutline();
   setDitherCell(state.mpp);
 }
@@ -410,7 +411,7 @@ window.addEventListener('keydown', (e) => {
   invalidate();
 });
 window.addEventListener('resize', () => {
-  if (!fixedMode) state.zoom = upscaleNow();
+  if (!fixedMode) state.zoom = upscaleNow(state.level);
   resize();
   dirty = true;
 });
@@ -441,6 +442,7 @@ async function startCity(index: CityIndex) {
   clampTarget(state.target);
   const pools = new InstancePools();
   scene.add(pools.group);
+  cityPools = pools;
   const meshPools = new MeshPools();
   scene.add(meshPools.group);
   const buildChunk = (id: string, data: FootprintCollection) => {
@@ -552,6 +554,7 @@ async function start() {
     params,
     seed,
     shot: shotMode,
+    cityPools,
   };
   await systems.init(ctx);
   // Chunks built before the systems existed (screenshot mode loads them up front): replay.

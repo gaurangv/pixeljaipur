@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, Color, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, Color, InstancedMesh, Matrix4, Quaternion, Vector3, type Material } from 'three';
 import { toon, toonInstanced } from '../render/materials';
 import { palette, type PaletteKey } from '../render/palette';
 
@@ -18,6 +18,8 @@ export class Batch {
     readonly colour: PaletteKey,
     /** Small details (windows, sills, doors) skip the shadow pass: invisible there, and halves their cost. */
     readonly castShadow = true,
+    /** Own material (shared, module-level) instead of the toon one, e.g. unlit night glows. Colour = per instance. */
+    readonly material?: Material,
   ) {}
 
   add(m: Matrix4): void {
@@ -26,7 +28,7 @@ export class Batch {
 
   build(): InstancedMesh | null {
     if (!this.matrices.length) return null;
-    const mesh = new InstancedMesh(this.geometry, toon(this.colour), this.matrices.length);
+    const mesh = new InstancedMesh(this.geometry, this.material ?? toon(this.colour), this.matrices.length);
     this.matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
@@ -50,7 +52,7 @@ export function buildPooled(batches: Batch[], name = 'pooled'): InstancedMesh[] 
   const groups = new Map<string, Batch[]>();
   for (const b of batches) {
     if (!b.matrices.length) continue;
-    const key = `${b.geometry.uuid}:${b.castShadow}`;
+    const key = batchKey(b);
     const list = groups.get(key) ?? [];
     list.push(b);
     groups.set(key, list);
@@ -63,7 +65,7 @@ export function buildPooled(batches: Batch[], name = 'pooled'): InstancedMesh[] 
       continue;
     }
     const count = list.reduce((n, b) => n + b.matrices.length, 0);
-    const mesh = new InstancedMesh(list[0].geometry, toonInstanced(), count);
+    const mesh = new InstancedMesh(list[0].geometry, list[0].material ?? toonInstanced(), count);
     let i = 0;
     for (const b of list) {
       c.setHex(palette[b.colour]);
@@ -83,6 +85,9 @@ export function buildPooled(batches: Batch[], name = 'pooled'): InstancedMesh[] 
   }
   return out;
 }
+
+/** Batches that share this key can share one InstancedMesh (geometry, shadow flag, material). */
+export const batchKey = (b: Batch) => `${b.geometry.uuid}:${b.castShadow}:${b.material?.uuid ?? 'toon'}`;
 
 let sink: ((batches: Batch[]) => void) | null = null;
 

@@ -1,26 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { screenToRay, worldToScreen, type ScreenView } from '../src/render/camera';
-import { clampLevel, cssPerTexel, DEFAULT_LEVEL, LEVELS, levelFromHashZoom, mppForLevel, upscaleFor } from '../src/render/zoomLevels';
+import { clampLevel, cssPerTexel, DEFAULT_LEVEL, LEVELS, levelFromHashZoom, MAX_LEVEL, metresPerCss, MIN_LEVEL, mppForLevel, upscaleFor } from '../src/render/zoomLevels';
 
 describe('detail zoom ladder', () => {
-  it('gets finer as the level goes up, with 0.33 m as the default', () => {
-    for (let i = 1; i < LEVELS.length; i++) expect(LEVELS[i]).toBeLessThan(LEVELS[i - 1]);
+  it('shows more ground per CSS px at every step out, with 0.33 m texels as the default', () => {
+    for (let l = MIN_LEVEL + 1; l <= MAX_LEVEL; l++) expect(metresPerCss(l)).toBeLessThan(metresPerCss(l - 1));
     expect(mppForLevel(DEFAULT_LEVEL)).toBe(0.33);
+    expect(LEVELS).toHaveLength(MAX_LEVEL - MIN_LEVEL + 1);
   });
 
-  it('keeps the on-screen texel size constant per device', () => {
-    expect(upscaleFor(cssPerTexel(1280), 1)).toBe(3);
-    expect(upscaleFor(cssPerTexel(1280, true), 1)).toBe(2);
-    expect(upscaleFor(cssPerTexel(390), 3)).toBe(5); // 1.5 css px x dpr 3 -> 4.5 -> 5
+  it('keeps the old levels 0..6 covering the same ground as before', () => {
+    const old = [1.0, 0.66, 0.5, 0.33, 0.25, 0.165, 0.11].map((m) => m / 3);
+    old.forEach((m, l) => expect(metresPerCss(l)).toBeCloseTo(m, 2));
+  });
+
+  it('chunky 3 px texels close up, finer texels when zoomed out', () => {
+    expect(upscaleFor(cssPerTexel(3, 1280), 1)).toBe(3);
+    expect(upscaleFor(cssPerTexel(0, 1280), 1)).toBe(2);
+    expect(upscaleFor(cssPerTexel(-4, 1280), 1)).toBe(1);
+    expect(upscaleFor(cssPerTexel(-4, 1280), 2)).toBe(2); // 1 CSS px on a retina screen
+    expect(upscaleFor(cssPerTexel(3, 1280, true), 1)).toBe(2);
+    expect(upscaleFor(cssPerTexel(3, 390), 3)).toBe(5); // phone: 1.5 css px x dpr 3 -> 4.5 -> 5
+    expect(cssPerTexel(-2, 390)).toBe(1); // never below 1 CSS px
     expect(upscaleFor(0.1, 1)).toBe(1);
   });
 
   it('clamps levels and old upscale-style links', () => {
-    expect(clampLevel(-3)).toBe(0);
-    expect(clampLevel(99)).toBe(LEVELS.length - 1);
-    expect(levelFromHashZoom(9)).toBe(LEVELS.length - 1); // pre-detail-zoom link with upscale 9
+    expect(clampLevel(-9)).toBe(MIN_LEVEL);
+    expect(clampLevel(99)).toBe(MAX_LEVEL);
+    expect(levelFromHashZoom(9)).toBe(MAX_LEVEL); // pre-detail-zoom link with upscale 9
     expect(levelFromHashZoom(3)).toBe(3);
+    expect(levelFromHashZoom(-3)).toBe(-3);
   });
 
   it('cursor-anchored zoom: re-centring keeps the ground point under the cursor', () => {

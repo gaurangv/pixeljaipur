@@ -1,7 +1,7 @@
-import { Color, Group, InstancedMesh, Matrix4, type BufferGeometry } from 'three';
+import { Color, Group, InstancedMesh, Matrix4, type BufferGeometry, type Material } from 'three';
 import { toonInstanced } from '../render/materials';
 import { palette } from '../render/palette';
-import type { Batch } from './instancing';
+import { batchKey, type Batch } from './instancing';
 
 /*
  * Global instance pools for streamed chunks: ONE InstancedMesh per (geometry, shadow flag)
@@ -24,6 +24,7 @@ class Pool {
     readonly key: string,
     readonly geometry: BufferGeometry,
     readonly castShadow: boolean,
+    readonly material: Material,
     capacity: number,
     private readonly root: Group,
   ) {
@@ -32,7 +33,7 @@ class Pool {
   }
 
   private make(capacity: number): InstancedMesh {
-    const m = new InstancedMesh(this.geometry, toonInstanced(), capacity);
+    const m = new InstancedMesh(this.geometry, this.material, capacity);
     m.name = `pool:${this.key}`;
     m.castShadow = this.castShadow;
     m.receiveShadow = true;
@@ -108,7 +109,7 @@ export class InstancePools {
     const by = new Map<string, Batch[]>();
     for (const b of batches) {
       if (!b.matrices.length) continue;
-      const key = `${b.geometry.uuid}:${b.castShadow}`;
+      const key = batchKey(b);
       const list = by.get(key) ?? [];
       list.push(b);
       by.set(key, list);
@@ -116,7 +117,7 @@ export class InstancePools {
     for (const [key, list] of by) {
       let pool = this.pools.get(key);
       if (!pool) {
-        pool = new Pool(key, list[0].geometry, list[0].castShadow, 4096, this.group);
+        pool = new Pool(key, list[0].geometry, list[0].castShadow, list[0].material ?? toonInstanced(), 4096, this.group);
         this.pools.set(key, pool);
       }
       pool.add(owner, list);
@@ -125,6 +126,16 @@ export class InstancePools {
 
   remove(owner: string): void {
     for (const p of this.pools.values()) p.remove(owner);
+  }
+
+  /**
+   * Where an owner's instances of `batch` live right now (for owners that animate their
+   * instances, e.g. night lights). Ask again before each write: unloads shift the slots.
+   */
+  slot(owner: string, batch: Batch): { mesh: InstancedMesh; start: number } | null {
+    const p = this.pools.get(batchKey(batch));
+    const r = p?.owners.get(owner);
+    return p && r ? { mesh: p.mesh, start: r.start } : null;
   }
 
   get stats(): { pools: number; instances: number } {
