@@ -10,6 +10,7 @@ import { hawaMahal } from './hawaMahal';
 import { walls } from './walls';
 
 // --- p3-palace imports ---
+import { cityPalace } from './cityPalace';
 
 // --- p3-jantar imports ---
 
@@ -22,6 +23,7 @@ export const LANDMARKS: LandmarkDef[] = [
   walls,
 
   // --- p3-palace landmarks ---
+  cityPalace,
 
   // --- p3-jantar landmarks ---
 

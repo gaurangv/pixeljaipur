@@ -158,6 +158,20 @@ export const palette = {
   // --- end Walls (p3-walls) ---
 
   // --- Palace (p3-palace): add palace colours below this line only ---
+  palaceCream: 0xf0e1bd, // Chandra Mahal, Mubarak Mahal, Pritam Niwas wings: pale cream wash
+  palaceCreamShade: 0xd8c39a, // jharokha caps, kiosk platforms
+  palaceRose: 0xe2a08b, // the courtyard ring, gates and Diwan-i-Khas: soft palace pink
+  palaceOchre: 0xd8b57a, // zenana and service wings
+  palaceMarble: 0xf8f4ec, // white marble trim, cornices, elephants, kiosk domes
+  palaceRoof: 0xe8d8b6, // flat terrace roofs
+  palacePaving: 0xdcc49a, // courtyard flagstones
+  palaceOpening: 0x5c3a33, // arches and windows in shade
+  palaceGold: 0xd4a33a, // gilt: finials, bangaldar roof, gate fans
+  palacePole: 0x4d4037, // flag pole
+  palacePeacock: 0x2b6e90, // Pritam Niwas Chowk season gates: Peacock (autumn)
+  palaceLotus: 0xe0899e, // Lotus (summer)
+  palaceLeheriya: 0x4a8e5b, // Leheriya, the green gate (spring)
+  palaceRoseGate: 0xc2505b, // Rose (winter)
 
   // --- end Palace (p3-palace) ---
 
