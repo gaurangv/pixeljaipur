@@ -11,7 +11,7 @@ import { LANDMARKS } from './landmarks';
 import { buildLandmarks, type LandmarkPlacement } from './landmarks/registry';
 import { cameraBasis, createCamera, normalizeRot, screenToRay, updateCamera, type ScreenView } from './render/camera';
 import { setDitherCell, toonDither } from './render/materials';
-import { clampLevel, cssPerTexel as cssPerTexelFor, DEFAULT_LEVEL, levelFromHashZoom, mppForLevel, upscaleFor } from './render/zoomLevels';
+import { clampLevel, cssPerTexel as cssPerTexelFor, DEFAULT_LEVEL, FAR_LEVEL, levelFromHashZoom, mppForLevel, upscaleFor } from './render/zoomLevels';
 import { PixelPass } from './render/pixelPass';
 import { addLighting } from './sky/light';
 import { InfoCard } from './ui/infoCard';
@@ -25,7 +25,7 @@ import { bounds, buildBase } from './world/base';
 import { buildDressing } from './world/dressing';
 import type { Pt } from './world/geometry';
 import { buildFootprints, loadSlice } from './world/footprints';
-import { ChunkManager, type CityIndex } from './world/chunks';
+import { ChunkManager, type ChunkDetail, type CityIndex } from './world/chunks';
 import { withPoolSink } from './world/instancing';
 import { InstancePools } from './world/pools';
 import { MeshPools, withMeshSink } from './world/meshPools';
@@ -279,7 +279,8 @@ function loop(t = 0) {
     }
     dirty = true;
   }
-  if (chunks && chunks.tick(1)) dirty = true; // build at most one streamed chunk per frame
+  // Build streamed chunks within ~8 ms per frame (at least one), so a whole-city refill doesn't crawl.
+  if (chunks && chunks.tick(Infinity, 8)) dirty = true;
   if (dirty) {
     frame();
     dirty = false;
@@ -329,6 +330,13 @@ function setLevel(level: number) {
   state.zoom = upscaleNow(state.level);
   applyOutline();
   setDitherCell(state.mpp);
+  chunks?.setDetail(chunkDetail());
+}
+
+/** Far out, chunks drop details smaller than a texel (fixed screenshot mode goes by mpp). */
+function chunkDetail(): ChunkDetail {
+  const far = fixedMode ? state.mpp >= mppForLevel(FAR_LEVEL) : state.level <= FAR_LEVEL;
+  return far ? 'far' : 'full';
 }
 
 function setZoom(z: number) {
@@ -445,31 +453,36 @@ async function startCity(index: CityIndex) {
   cityPools = pools;
   const meshPools = new MeshPools();
   scene.add(meshPools.group);
-  const buildChunk = (id: string, data: FootprintCollection) => {
+  /** Pool owner per chunk AND detail, so a chunk rebuilt at the other detail never clashes. */
+  const owner = (id: string, detail: ChunkDetail = 'full') => `${id}:${detail}`;
+  const buildChunk = (id: string, data: FootprintCollection, detail: ChunkDetail) => {
+    const o = owner(id, detail);
     return withPoolSink(
-      (batches) => pools.add(id, batches),
-      () => withMeshSink((key, mesh) => meshPools.add(id, key, mesh), () => {
+      (batches) => pools.add(o, batches),
+      () => withMeshSink((key, mesh) => meshPools.add(o, key, mesh), () => {
         const g = new Group();
-        g.name = `chunk:${id}`;
-        g.add(buildFootprints(data, { skip: ['building'], mpp: state.mpp }));
-        const houses = buildShopHouses(data, seed);
+        g.name = `chunk:${id}:${detail}`;
+        const far = detail === 'far';
+        // Far out: ground, plain walls and trees only (details would be smaller than a texel).
+        g.add(buildFootprints(data, { skip: far ? ['building', 'kerb'] : ['building'], mpp: state.mpp }));
+        const houses = buildShopHouses(data, seed, { far });
         g.add(houses.group);
-        g.add(buildRoofs(houses.specs, seed));
+        if (!far) g.add(buildRoofs(houses.specs, seed));
         g.add(buildTrees(placeTrees(data, seed), seed));
-        g.add(buildDressing(houses.specs, data, seed));
+        if (!far) g.add(buildDressing(houses.specs, data, seed));
         scene.add(g);
-        return { group: g, specs: houses.specs, data };
+        return { group: g, specs: houses.specs, data, detail };
       }),
     );
   };
   chunks = new ChunkManager({
     index,
     urlFor: (id) => chunkUrls[id],
-    build: (id, data) => {
+    build: (id, data, detail) => {
       data.properties = { ...(data.properties ?? {}), boundary: index.boundary, reserved: reservedRings };
       const t0 = performance.now();
       try {
-        return buildChunk(id, data);
+        return buildChunk(id, data, detail);
       } finally {
         buildMs.push(performance.now() - t0);
       }
@@ -477,8 +490,8 @@ async function startCity(index: CityIndex) {
     dispose: (id, built) => {
       scene.remove(built.group);
       built.group.traverse((o) => (o as Mesh).geometry?.dispose());
-      pools.remove(id);
-      meshPools.remove(id);
+      pools.remove(owner(id, built.detail));
+      meshPools.remove(owner(id, built.detail));
     },
     onLoad: (id, built) => {
       systems.chunk(id, 'load', built);
@@ -487,6 +500,7 @@ async function startCity(index: CityIndex) {
     },
     onUnload: (id, built) => systems.chunk(id, 'unload', built),
   });
+  chunks.setDetail(chunkDetail());
   if (shotMode) await chunks.loadAll(screenView());
   else chunks.setView(screenView());
   // Hand-built landmarks: few and always loaded; instanced parts share the city pools.

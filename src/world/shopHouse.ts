@@ -239,6 +239,8 @@ export interface ShopHouseStats {
 export function buildShopHouses(
   data: FootprintCollection,
   worldSeed = 1,
+  /** Zoomed far out: walls only, no facade details (they are smaller than a texel there). */
+  { far = false } = {},
 ): { group: Group; specs: ShopHouseSpec[]; stats: ShopHouseStats } {
   const specs = data.features
     .filter((f) => f.properties.kind === 'building')
@@ -264,6 +266,7 @@ export function buildShopHouses(
   for (const s of specs) {
     const g = wallGeometry(s);
     if (g) walls.push(g);
+    if (far) continue;
 
     for (const f of s.fronts) {
       const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]);
