@@ -48,6 +48,8 @@ import type { FootprintCollection } from './world/footprints';
  *   card    open this place's info card (e.g. hawa-mahal); also #z/x/y/rot/<place>
  *   t       freeze world time, IST, e.g. 2026-01-14T18:45     default: today 08:00 (screenshots: 2026-01-14T07:50)
  *   shot    1 = render once, then set window.__pjReady          (for scripts/shots.ts)
+ *   paint   1 = AI-paint control image (scripts/paint): no traffic/people/pins/UI/outline;
+ *           shadows=0 also drops cast shadows; window.__pjPaint.view() switches colour/depth/edges
  */
 const params = new URLSearchParams(location.search);
 const num = (key: string) => {
@@ -107,7 +109,8 @@ const state = {
   target: new Vector3(num('x') ?? view.x, 0, -(num('y') ?? view.y)),
 };
 const shotMode = params.get('shot') === '1';
-const outline = params.get('outline') !== '0';
+const paintMode = params.get('paint') === '1';
+const outline = params.get('outline') !== '0' && !paintMode;
 const seed = Math.round(num('seed') ?? 1);
 const places = ((cityMode && cityPlaces) || placesData).places as unknown as Place[];
 const placeById = new Map(places.map((p) => [p.id, p]));
@@ -118,7 +121,7 @@ const initialPlace = params.get('card') ?? fromHash.place ?? null;
 const tParam = params.get('t');
 const clock = new Clock((tParam && parseIST(tParam)) || (shotMode ? parseIST(SHOT_DEFAULT)! : todayAtIST(8)), 'fixed');
 const events = new EventBus();
-const systems = new Systems(registerSystems());
+const systems = new Systems(registerSystems().filter((s) => !paintMode || s.id === 'daycycle'));
 let ctx: WorldContext | null = null;
 let cityPools: InstancePools | undefined;
 
@@ -129,6 +132,8 @@ declare global {
     __pjCity?: () => { loaded: number; busy: boolean; buildMs: number[] };
     /** Render stats for the last frame (scripts/shots.ts reads these). */
     __pjStats?: { calls: number; triangles: number; ms: number; geometries: number };
+    /** paint=1: switch the control-image view (0 colour, 1 packed depth, 2 edges) and re-render. */
+    __pjPaint?: { view: (mode: 0 | 1 | 2) => void };
   }
 }
 
@@ -158,6 +163,7 @@ function clampTarget(v: Vector3) {
   v.z = -north;
 }
 const sun = addLighting(scene);
+if (paintMode && params.get('shadows') === '0') sun.castShadow = false;
 // The sun sits on a rig that follows the camera in 64 m steps, so the (static, refreshed-on-step)
 // shadow map always covers the view wherever you are in the city.
 const sunRig = new Group();
@@ -196,6 +202,12 @@ renderer.shadowMap.autoUpdate = false;
 applyTheme();
 const overlay = document.createElement('div');
 overlay.id = 'pj-overlay';
+if (paintMode) {
+  // Control images: the canvas only (no pins, cards, credits, time control).
+  const st = document.createElement('style');
+  st.textContent = 'body > :not(#scene){display:none !important}';
+  document.head.appendChild(st);
+}
 document.body.appendChild(overlay);
 const card = new InfoCard(document.body, {
   live: !shotMode, // screenshots stay deterministic: blurb only, no network
@@ -591,6 +603,14 @@ async function start() {
   renderer.shadowMap.needsUpdate = true;
   if (shotMode) {
     frame();
+    if (paintMode) {
+      window.__pjPaint = {
+        view: (mode) => {
+          pixel.setView(mode);
+          frame();
+        },
+      };
+    }
     window.__pjReady = true;
   } else {
     loop();
