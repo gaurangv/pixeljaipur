@@ -97,7 +97,7 @@ await Promise.all(
       } catch (e) {
         failed++;
         console.error(`  FAILED ${j.file}: ${(e as Error).message}`);
-        if (e instanceof ElevenError && (e.status === 401 || e.status === 403)) queue.length = 0;
+        if (e instanceof ElevenError && (e.status === 401 || e.status === 403 || e.message.includes('authentication_error'))) queue.length = 0; // bad key: stop
       }
     }
   }),
