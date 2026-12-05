@@ -18,6 +18,17 @@ Status 2026-11-28, branch `paint-spike` (not merged, not pushed). Plan agreed wi
 - **`PixelPass.setView()`** (`src/render/pixelPass.ts`): mode 1 packs depth into RGB (24 bit); mode 2 draws black depth-jump lines on white.
 - **`scripts/paint/export_controls.ts`** with `scripts/paint/patches.ts` covers 3 patches (hawa, palace, gate), each 1024² at 0.33 m/px. Per patch it writes `-colour`, `-colour-noshadow`, `-depth` and `-edges` PNGs into `data/paint/spike/controls/` (git-ignored). Run: `npx tsx scripts/paint/export_controls.ts`. The output has been checked and looks good.
 
+## Spike results (2026-12-05, ~$0.68 spent)
+- `scripts/paint/{fal,styles,paint,fidelity,compare}.ts` are done. fal sync HTTP accepts data-URI image inputs, so no upload step is needed.
+- **FLUX.2 edit (`fal-ai/flux-2/edit`, ~$0.024/image) is the clear winner.**
+  - It restyles convincingly and keeps the geometry.
+  - Edge F1 is 0.64–0.84, higher than our own render's baseline (0.52–0.72), because it paints outlines along the real silhouettes.
+  - The base prompt needs "keep cream and white buildings cream and white", or the palace wing turns pink.
+- **Nano Banana edit:** returns a near-copy of the render, even with a strong restyle lead. Dropped.
+- **Kontext Pro:** ignores the layout and invents a new town (F1 0.39). Dropped after the smoke test.
+- **Styles on FLUX.2:** gouache and crisp illustration both read well. "HD pixel" comes out as a crisp miniature-model look, not real pixel art; it would need a pixelate/quantise post-pass if chosen.
+- Comparison page (private artifact): https://claude.ai/artifact/7oviA5qmspfmXcFcntBto7. Waiting on the user to pick a style.
+
 ## Next
 1. **`scripts/paint/paint.ts`**: calls fal over sync HTTP. Read `FAL_KEY` from `.env` and cache results in `data/paint/spike/<style>/<model>/<patch>.png`. Candidate models, verified 2026-11-28:
    - `POST https://fal.run/<model-id>` with headers `Authorization: Key $FAL_KEY` and JSON body = the model input. The response is `images[0].url`. Data URIs are said to work for image inputs; test this first.

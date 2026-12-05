@@ -5,7 +5,7 @@ const BASE =
   'position and height, every roof edge, and the street layout exactly as in the input image; do not add, ' +
   'move or remove buildings. Terracotta-pink lime-plaster facades with crisp white lime borders and motifs, ' +
   'carved jharokha balconies, small chhatri domes, flat roof terraces, sandstone, dusty streets, neem trees. ' +
-  'Soft warm morning daylight. No people, no vehicles, no text, no border.';
+  'Keep cream and white buildings cream and white. Soft warm morning daylight. No people, no vehicles, no text, no border.';
 
 export interface Style {
   id: string;
@@ -60,7 +60,14 @@ export const MODELS: Model[] = [
     slug: 'nanobanana',
     cost: 0.04,
     control: 'colour-noshadow',
-    input: (prompt, image, seed) => ({ prompt, image_urls: [image], aspect_ratio: '1:1', seed, output_format: 'png' }),
+    // Without a strong lead it returns a near-copy of the 3D render.
+    input: (prompt, image, seed) => ({
+      prompt: `Completely repaint the whole image as a finished hand-made artwork in the style described below; no part may keep the look of a 3D render or flat shading, but the layout must match the input exactly. ${prompt}`,
+      image_urls: [image],
+      aspect_ratio: '1:1',
+      seed,
+      output_format: 'png',
+    }),
   },
   {
     id: 'fal-ai/flux-pro/kontext',
