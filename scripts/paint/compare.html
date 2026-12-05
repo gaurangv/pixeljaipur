@@ -105,9 +105,9 @@ select.btn { padding-right: 8px; }
       <div class="patchhead"><h2>Seam test: 2 × 2 tiles around Hawa Mahal</h2><span class="meta" id="smeta"></span></div>
       <div class="legend">
         <button class="btn" id="bandsBtn" aria-pressed="false">Show overlaps</button>
-        <span><i style="background:var(--good)"></i>seam under 10 (tiles agree)</span>
-        <span><i style="background:var(--warn)"></i>10 to 20 (visible in places)</span>
-        <span><i style="background:var(--bad)"></i>over 20 (obvious seams)</span>
+        <span><i style="background:var(--good)"></i>tone under 15 (feathered seams hard to spot)</span>
+        <span><i style="background:var(--warn)"></i>15 to 25 (visible in places)</span>
+        <span><i style="background:var(--bad)"></i>over 25 (tiles disagree)</span>
       </div>
       <div class="scroller"><div class="grid" id="sgrid"></div></div>
     </div>
@@ -115,7 +115,7 @@ select.btn { padding-right: 8px; }
 
   <section class="how">
     <p><b>Edge score (patches).</b> Each painting's luminance edges are matched against the depth-jump silhouettes of our render with 2 px tolerance. The badge is relative to our own render's score, so 100% means the painting keeps silhouettes as well as the render itself. It ignores colour and texture; judge style by eye.</p>
-    <p><b>Seam score (tiles).</b> Four 1024 px tiles overlap by 256 px. Each was painted on its own; the score is the mean RGB difference (0 to 255) between the two paintings over every overlap band. Our render scores 0.0 there, so any seam comes from the painting. The mosaics blend the bands linearly.</p>
+    <p><b>Seam scores (tiles).</b> Four 1024 px tiles overlap by 256 px, each painted on its own. <i>Raw</i> is the mean RGB difference (0 to 255) between the two paintings over every overlap band, brush texture included. <i>Tone</i> compares 16 px block averages, so it only counts colour and light shifts, which is what shows as a seam. Our render scores 0.0 on both. The mosaics blend the bands linearly. The anchored variant gave FLUX.2 tile 1's painting as a style reference; it copied that tile's content instead, so look for the doubled City Palace.</p>
     <p><b>In-app size</b> (viewer) shows the centre of the painting at 3 screen pixels per painted pixel, as zoom level 3 will draw it.</p>
   </section>
 </div>
@@ -168,7 +168,7 @@ const grade = (c, p) => {
   const rel = c.f1 / p.baseF1;
   return [rel >= 0.85 ? 'good' : rel >= 0.6 ? 'warn' : 'bad', `F1 ${c.f1.toFixed(2)} · ${Math.round(rel * 100)}%`];
 };
-const seamGrade = (c) => (c.seam == null ? ['', 'seam –'] : [c.seam < 10 ? 'good' : c.seam < 20 ? 'warn' : 'bad', `seam ${c.seam.toFixed(1)}`]);
+const seamGrade = (c) => (c.tone == null ? ['', 'tone –'] : [c.tone < 15 ? 'good' : c.tone < 25 ? 'warn' : 'bad', `tone ${c.tone.toFixed(1)} · raw ${c.seam.toFixed(1)}`]);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const bandsEl = () => { const b = el('div', 'bands'); b.append(el('i', 'v'), el('i', 'h')); b.hidden = $('bandsBtn').getAttribute('aria-pressed') !== 'true'; return b; };
 
@@ -215,7 +215,7 @@ function renderPatch() {
 
 function renderSeams() {
   const S = D.seams;
-  $('smeta').textContent = `4 tiles · 256 px overlaps · our render scores 0.0`;
+  $('smeta').textContent = `4 tiles · 256 px overlaps · our render scores 0.0 · slider compares with our render's mosaic`;
   const models = D.seamModels.filter((m) => S.cells.some((c) => c.model === m.slug));
   const styles = D.styles.filter((s) => S.cells.some((c) => c.style === s.id));
   const g = $('sgrid'); g.style.setProperty('--cols', Math.max(1, models.length)); g.replaceChildren();
@@ -247,7 +247,7 @@ function showCell() {
     $('vtitle').textContent = `seam test · ${styleBy[c.style].label} · ${c.model}`;
     $('over').src = c.src; $('under').src = D.seams.control; $('labL').textContent = 'our render';
     $('edgesImg').hidden = true;
-    $('vmeta').textContent = `${seamGrade(c)[1]} · per overlap ${c.pairs.map((v) => v.toFixed(1)).join(' / ')} · ${vi + 1} / ${cells.length}`;
+    $('vmeta').textContent = `${seamGrade(c)[1]} · tone per overlap ${c.pairs.map((v) => v.toFixed(1)).join(' / ')} · ${vi + 1} / ${cells.length}`;
     return;
   }
   const k = $('against').value;

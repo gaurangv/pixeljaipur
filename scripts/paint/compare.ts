@@ -61,7 +61,7 @@ const seams = {
   control: null as string | null,
   /** Mosaic is (SIZE + STEP)² px; overlap bands as fractions of its width, for the overlay. */
   band: { start: (SIZE - OVERLAP) / (2 * SIZE - OVERLAP), end: SIZE / (2 * SIZE - OVERLAP) },
-  cells: [] as { style: string; model: string; src: string; seam: number | null; pairs: number[] }[],
+  cells: [] as { style: string; model: string; src: string; seam: number | null; tone: number | null; pairs: number[] }[],
 };
 try {
   for (const p of PATCHES) {
@@ -105,7 +105,7 @@ try {
     console.log('compare', p.id, entry.cells.length, 'paintings');
   }
   // Seam test mosaics.
-  const seamScores: { style: string; model: string; seam: number; pairs: number[] }[] = existsSync(resolve(root, 'seams.json'))
+  const seamScores: { style: string; model: string; seam: number; pairs: number[]; tone: number; tonePairs: number[] }[] = existsSync(resolve(root, 'seams.json'))
     ? JSON.parse(readFileSync(resolve(root, 'seams.json'), 'utf8'))
     : [];
   const score = (style: string, model: string) => seamScores.find((x) => x.style === style && x.model === model);
@@ -117,7 +117,7 @@ try {
         const png = resolve(root, s.id, m.slug, 'mosaic.png');
         if (!existsSync(png)) continue;
         const sc = score(s.id, m.slug);
-        seams.cells.push({ style: s.id, model: m.slug, src: await toWebp(png, `seam-${s.id}-${m.slug}.webp`, 1024, 0.88), seam: sc?.seam ?? null, pairs: sc?.pairs ?? [] });
+        seams.cells.push({ style: s.id, model: m.slug, src: await toWebp(png, `seam-${s.id}-${m.slug}.webp`, 1024, 0.88), seam: sc?.seam ?? null, tone: sc?.tone ?? null, pairs: sc?.tonePairs ?? [] });
       }
     console.log('compare seams', seams.cells.length, 'mosaics');
   }

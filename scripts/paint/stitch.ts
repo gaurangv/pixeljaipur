@@ -2,7 +2,8 @@
  * AI-paint spike round 2: stitch the 2x2 seam-test tiles (t00 t01 / t10 t11) into one mosaic with
  * linear feathering across the OVERLAP bands, and score how well neighbours agree there.
  * Seam score = mean absolute RGB difference (0..255) between the two paintings over every overlap
- * band; our own render scores ~0. Sources: controls (colour-noshadow) and every
+ * band (includes brush texture). Tone score = the same on 16 px block averages (colour and light
+ * shifts only: what reads as a visible seam). Our own render scores 0 on both. Sources: controls (colour-noshadow) and every
  * <style>/<model>/ folder that has all four tiles.
  * Output: <dir>/mosaic.png per source, data/paint/spike/seams.json. Usage: npx tsx scripts/paint/stitch.ts
  */
@@ -38,7 +39,7 @@ const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromiu
 const page = await browser.newPage();
 await page.evaluate('window.__name = (f) => f'); // tsx keepNames helper used inside evaluate()
 
-const results: { style: string; model: string; seam: number; pairs: number[] }[] = [];
+const results: { style: string; model: string; seam: number; pairs: number[]; tone: number; tonePairs: number[] }[] = [];
 try {
   for (const s of sources) {
     const r = await page.evaluate(
@@ -72,6 +73,26 @@ try {
             }
           return sum / n;
         });
+        // Tone score: the same, but on 16 px block averages (ignores brush texture, keeps colour/light shifts).
+        const B = 16;
+        const tones = pairs.map(([a, b, h]) => {
+          let sum = 0, n = 0;
+          const w = h ? overlap : size, hh = h ? size : overlap;
+          for (let by = 0; by < hh; by += B)
+            for (let bx = 0; bx < w; bx += B) {
+              for (let ch = 0; ch < 3; ch++) {
+                let sa = 0, sb = 0;
+                for (let y = by; y < by + B; y++)
+                  for (let x = bx; x < bx + B; x++) {
+                    sa += at(a, h ? x + step : x, h ? y : y + step, ch);
+                    sb += at(b, x, y, ch);
+                  }
+                sum += Math.abs(sa - sb) / (B * B);
+                n++;
+              }
+            }
+          return sum / n;
+        });
         // Feathered mosaic.
         const W = size + step;
         const acc = new Float32Array(W * W * 3), wsum = new Float32Array(W * W);
@@ -97,14 +118,15 @@ try {
           img.data[4 * i + 3] = 255;
         }
         g.putImageData(img, 0, 0);
-        return { scores, png: c.toDataURL('image/png') };
+        return { scores, tones, png: c.toDataURL('image/png') };
       },
       { srcs: s.tiles.map(uri), size: SIZE, step: STEP, overlap: OVERLAP },
     );
     writeFileSync(s.out, Buffer.from(r.png.split(',')[1], 'base64'));
-    const seam = r.scores.reduce((a, b) => a + b, 0) / r.scores.length;
-    results.push({ style: s.style, model: s.model, seam, pairs: r.scores });
-    console.log(`${s.style.padEnd(12)} ${s.model.padEnd(13)} seam ${seam.toFixed(1)}  (${r.scores.map((v) => v.toFixed(1)).join(' ')})`);
+    const avg = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+    const seam = avg(r.scores), tone = avg(r.tones);
+    results.push({ style: s.style, model: s.model, seam, pairs: r.scores, tone, tonePairs: r.tones });
+    console.log(`${s.style.padEnd(12)} ${s.model.padEnd(13)} seam ${seam.toFixed(1)}  tone ${tone.toFixed(1)}  (tone per overlap ${r.tones.map((v) => v.toFixed(1)).join(' ')})`);
   }
 } finally {
   await browser.close();

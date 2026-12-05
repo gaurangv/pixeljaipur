@@ -29,7 +29,28 @@ Status 2026-11-28, branch `paint-spike` (not merged, not pushed). Plan agreed wi
 - **Styles on FLUX.2:** gouache and crisp illustration both read well. "HD pixel" comes out as a crisp miniature-model look, not real pixel art; it would need a pixelate/quantise post-pass if chosen.
 - Comparison page (private artifact): https://claude.ai/artifact/7oviA5qmspfmXcFcntBto7. Waiting on the user to pick a style.
 
-## Next
+## Round 2 results (2026-12-05, $0.40; spike total ~$1.08)
+FLUX.2 only. The same comparison page now has a "seams" tab, an in-app-size viewer and pixel-pass columns.
+
+**Seam test:** 2×2 tiles of 1024 px around Hawa Mahal, overlapping by 256 px (`TILES` in `patches.ts`; `stitch.ts`).
+- The tile maths is pixel-exact: our render's mosaic has a seam score of 0.0.
+- **Plain tiles, same seed, painted independently, agree well.** The tone difference (16 px block averages) is about 12/255 for every style. With the 256 px linear feather, the gouache mosaic shows no visible seam. The raw per-pixel difference (~20) is mostly brush texture.
+- **The style anchor is a failure.** Passing tile 1's painting as a second image (`flux2-anchor`) made FLUX.2 copy its *content*: the City Palace and Jantar Mantar appear twice. Tone 34, F1 down to 0.52. Don't use reference images of other areas.
+
+**Pixel pass** (`pixelate.ts`: palette from `palette.ts` + 4×4 Bayer, at 1× and 2×):
+- Edge F1 is kept (0.64–0.85).
+- At in-app size it reads as pixel art, but the dither is too noisy. The scene palette also lacks the pale sand tones, so the ground darkens.
+- If HD pixel is chosen: lower the dither strength (~6) and add a few ground/sand colours, or quantise to a palette taken from the painting itself.
+
+**In-app size:** at zoom level 3, one painted pixel at 0.33 m/px = one texel = 3 CSS px. Gouache then looks soft and fine detail turns to mush.
+- **Recommendation:** paint at 2× resolution (0.165 m/px, same 1024 px tiles), so levels 3–4 get one painted pixel per 1.5 CSS px.
+- Levels ≤ 2 can use the downsampled tiles (a mip pyramid), and levels 5–6 fall back to the 3D render or keep the 2× tiles.
+
+**Cost estimate for the whole walled city** (~7 km² plus margin, rot 0):
+- One 1024 px tile at a 768 px step covers ~253 × 506 m of ground, so 0.128 km².
+- At 0.33 m/px: ~80 tiles ≈ $2.
+- At 0.165 m/px: ~320 tiles ≈ $8.
+
 1. **`scripts/paint/paint.ts`**: calls fal over sync HTTP. Read `FAL_KEY` from `.env` and cache results in `data/paint/spike/<style>/<model>/<patch>.png`. Candidate models, verified 2026-11-28:
    - `POST https://fal.run/<model-id>` with headers `Authorization: Key $FAL_KEY` and JSON body = the model input. The response is `images[0].url`. Data URIs are said to work for image inputs; test this first.
    - `fal-ai/flux-pro/kontext` ($0.04/image): `prompt`, `image_url`, `seed`, `guidance_scale` (3.5), `output_format: "png"`, `aspect_ratio: "1:1"`.
