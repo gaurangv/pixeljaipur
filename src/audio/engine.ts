@@ -2,7 +2,7 @@ import type { ScreenView } from '../render/camera';
 import { mulberry32, type Rng } from '../world/rng';
 import type { Cue, OneShotKind } from './cues';
 import { SILENT, spatialMix, zoneMix, type SoundZone, type VoiceKind } from './mix';
-import { ONE_SHOTS, SYNTH_VOICES, type OneShot, type Voice, type VoiceFactory } from './voices';
+import { ONE_SHOTS, SYNTH_VOICES, type OneShot, type RecordedOneShot, type Voice, type VoiceFactory } from './voices';
 
 /**
  * The Web Audio side: one AudioContext (created lazily, inside a user gesture), a master gain
@@ -110,6 +110,13 @@ export class AudioEngine {
       voice.output.connect(gain).connect(pan).connect(this.master!);
       return { zone, voice, gain, pan, lastGain: 0, lastPan: 0 };
     });
+    // Start decoding recorded one-shots now, so the first horn is already the recording.
+    for (const shot of Object.values(this.oneShots)) (shot as Partial<RecordedOneShot>).preload?.(ac);
+  }
+
+  /** The master bus (after start): extra layers such as music connect here, under the mute fade. */
+  get bus(): GainNode | null {
+    return this.master;
   }
 
   /** Re-mix every zone for the current camera and time. Cheap; call every frame. */

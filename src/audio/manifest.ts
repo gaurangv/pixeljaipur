@@ -2,12 +2,15 @@ import type { OneShotKind } from './cues';
 import type { VoiceKind } from './mix';
 
 /**
- * Real recordings to source later (freesound.org, CC0 or CC-BY only). Until a `file` is set,
- * the synth placeholder in voices.ts plays. To swap one in: drop the file in public/assets/audio/,
- * set `file` (and `author` + `sourceUrl`), add the line to public/assets/LICENSES.md, and
- * soundSystem() will load it through bufferVoice() instead of the synth.
+ * Recordings that replace the synth placeholders in voices.ts. Until `files` is set, the synth
+ * plays. Files live in public/assets/audio/ (generated with ElevenLabs by scripts/sound/generate.ts,
+ * prompts in scripts/sound/prompts.ts; or sourced from freesound.org, CC0 / CC-BY only). Each
+ * file gets a line in public/assets/LICENSES.md.
+ *   loop: true   one looping bed, played by bufferVoice() for the zone voice
+ *   loop: false  several takes: one-shots (horn, flutter, aarti) via bufferOneShot(), scheduled
+ *                zone voices (bells, chai, dog) via bufferScheduledVoice()
  */
-export type Licence = 'CC0-1.0' | 'CC-BY-4.0' | 'CC-BY-3.0';
+export type Licence = 'CC0-1.0' | 'CC-BY-4.0' | 'CC-BY-3.0' | 'ElevenLabs-commercial';
 
 export interface RecordingSpec {
   /** Short, unique name (also the suggested file stem). */
@@ -25,8 +28,8 @@ export interface RecordingSpec {
   /** Priority to source: 1 = first. */
   priority: 1 | 2 | 3;
   notes?: string;
-  /** Filled in once sourced. */
-  file?: string;
+  /** Filled in once sourced: paths under public/ (loops: one file; one-shots: one per take). */
+  files?: readonly string[];
   author?: string;
   sourceUrl?: string;
 }
@@ -144,6 +147,16 @@ export const RECORDINGS: readonly RecordingSpec[] = [
 /** Ambient voices with a sourced looping file (used instead of the synth). */
 export function recordedLoops(list: readonly RecordingSpec[] = RECORDINGS): Map<string, RecordingSpec> {
   const m = new Map<string, RecordingSpec>();
-  for (const r of list) if (r.file && r.loop) m.set(r.voice, r);
+  for (const r of list) if (r.files?.length && r.loop) m.set(r.voice, r);
   return m;
 }
+
+/** One-shots and scheduled voices with sourced takes (used instead of the synth). */
+export function recordedTakes(list: readonly RecordingSpec[] = RECORDINGS): Map<string, RecordingSpec> {
+  const m = new Map<string, RecordingSpec>();
+  for (const r of list) if (r.files?.length && !r.loop) m.set(r.voice, r);
+  return m;
+}
+
+/** Time-of-day music cues (src/audio/music.ts). Empty until generated: the Music button stays hidden. */
+export const MUSIC_FILES: Partial<Record<'morning' | 'day' | 'evening' | 'night', string>> = {};

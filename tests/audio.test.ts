@@ -8,7 +8,10 @@ import type { ScreenView } from '../src/render/camera';
 import { SoundSystem } from '../src/audio';
 import { CUE_EVENTS, cueFor, EVENT_CUES } from '../src/audio/cues';
 import { AudioEngine } from '../src/audio/engine';
-import { RECORDINGS } from '../src/audio/manifest';
+import { RECORDINGS, recordedLoops, recordedTakes, type RecordingSpec } from '../src/audio/manifest';
+import { MUSIC_CUES, MUSIC_LEVEL, musicFor, musicLevel } from '../src/audio/music';
+import { pickTake } from '../src/audio/voices';
+import { mulberry32 } from '../src/world/rng';
 import { curveAt, parseZones, screenPan, spatialMix, zoneMix, type SoundZone, type ZoneFile } from '../src/audio/mix';
 import { loadSoundOn, saveSoundOn, SOUND_PREF_KEY, type PrefStore } from '../src/audio/prefs';
 import { Clock } from '../src/core/clock';
@@ -290,5 +293,64 @@ describe('sound system', () => {
       for (let i = 0; i < 5; i++) engine.update(view(15, 43), 6.5 + i * 4);
     }).not.toThrow();
     engine.dispose();
+  });
+});
+
+describe('recordings', () => {
+  const spec = (name: string, voice: RecordingSpec['voice'], loop: boolean, files?: string[]): RecordingSpec => ({
+    name, voice, zone: '-', query: 'q', licence: ['ElevenLabs-commercial'], loop, priority: 1, files,
+  });
+  const list = [
+    spec('crowd', 'crowd', true, ['assets/audio/crowd.mp3']),
+    spec('horn', 'horn', false, ['assets/audio/horn-1.mp3', 'assets/audio/horn-2.mp3']),
+    spec('chai', 'chai', false, ['assets/audio/chai-1.mp3']),
+    spec('birds', 'birds', true),
+  ];
+
+  it('splits sourced files into loops and takes, and skips unsourced entries', () => {
+    expect([...recordedLoops(list).keys()]).toEqual(['crowd']);
+    expect([...recordedTakes(list).keys()]).toEqual(['horn', 'chai']);
+  });
+
+  it('picks takes from the seed and never repeats one back to back', () => {
+    const seq = (seed: number) => {
+      const rng = mulberry32(seed);
+      let last = -1;
+      return Array.from({ length: 40 }, () => (last = pickTake(4, rng, last)));
+    };
+    expect(seq(7)).toEqual(seq(7));
+    const s = seq(7);
+    for (let i = 1; i < s.length; i++) expect(s[i]).not.toBe(s[i - 1]);
+    expect(new Set(s).size).toBe(4);
+    expect(pickTake(1, mulberry32(1), 0)).toBe(0);
+  });
+});
+
+describe('music', () => {
+  it('weights sum to 1 around the clock', () => {
+    for (let h = 0; h < 24; h += 0.1) {
+      const w = musicFor(h);
+      expect(MUSIC_CUES.reduce((a, c) => a + w[c], 0)).toBeCloseTo(1, 6);
+    }
+  });
+
+  it('plays one cue mid-period and crossfades evenly at each change', () => {
+    expect(musicFor(7).morning).toBe(1);
+    expect(musicFor(13).day).toBe(1);
+    expect(musicFor(19).evening).toBe(1);
+    expect(musicFor(2).night).toBe(1);
+    expect(musicFor(26).night).toBe(1); // wraps
+    for (const [h, a, b] of [[5, 'night', 'morning'], [10, 'morning', 'day'], [17, 'day', 'evening'], [21, 'evening', 'night']] as const) {
+      const w = musicFor(h);
+      expect(w[a]).toBeCloseTo(0.5, 6);
+      expect(w[b]).toBeCloseTo(0.5, 6);
+      expect(musicFor(h - 0.25)[a]).toBeCloseTo(0.75, 6);
+      expect(musicFor(h + 0.25)[b]).toBeCloseTo(0.75, 6);
+    }
+  });
+
+  it('dips when zoomed in close', () => {
+    expect(musicLevel({ mpp: 0.33 })).toBe(MUSIC_LEVEL);
+    expect(musicLevel({ mpp: 0.1 })).toBeLessThan(MUSIC_LEVEL);
   });
 });

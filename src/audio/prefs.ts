@@ -30,3 +30,22 @@ export function browserStore(): PrefStore | null {
     return null;
   }
 }
+
+export const MUSIC_PREF_KEY = 'pj-music';
+
+/** Music is OFF unless the user turned it on before (and needs sound on to be heard). */
+export function loadMusicOn(store: PrefStore | null | undefined): boolean {
+  try {
+    return store?.getItem(MUSIC_PREF_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+
+export function saveMusicOn(store: PrefStore | null | undefined, on: boolean): void {
+  try {
+    store?.setItem(MUSIC_PREF_KEY, on ? 'on' : 'off');
+  } catch {
+    // not remembered
+  }
+}
