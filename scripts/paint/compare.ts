@@ -7,8 +7,19 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
-import { PATCHES } from './patches';
-import { MODELS, STYLES } from './styles';
+import { OVERLAP, PATCHES, SIZE } from './patches';
+import { STYLES } from './styles';
+
+/** Columns shown (round 2: FLUX.2 only; other models' images stay on disk). */
+const COLUMNS = [
+  { slug: 'flux2', id: 'fal-ai/flux-2/edit', cost: 0.024, note: 'as painted' },
+  { slug: 'flux2-px', id: 'flux2 + pixel pass', cost: 0, note: 'palette + dither, 1 texel/px' },
+  { slug: 'flux2-px2', id: 'flux2 + pixel pass', cost: 0, note: 'palette + dither, 2 texels/px' },
+];
+/** Seam-test sources: the anchored variant joins the plain ones. */
+const SEAM_MODELS = [...COLUMNS, { slug: 'flux2-anchor', id: 'flux2, t00 as style reference', cost: 0.036, note: 'style anchor' }];
+/** In-app crop: the centre 340 px, shown at 3x like zoom level 3. */
+const CROP = 340;
 
 const root = resolve('data/paint/spike');
 const out = resolve(root, 'compare');
@@ -23,25 +34,35 @@ const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromiu
 const page = await browser.newPage();
 await page.evaluate('window.__name = (f) => f');
 
-async function toWebp(src: string, name: string, size = 768, q = 0.86) {
+async function toWebp(src: string, name: string, size = 768, q = 0.86, crop = 0) {
   const url = await page.evaluate(
-    async ({ data, size, q }) => {
+    async ({ data, size, q, crop }) => {
       const i = new Image();
       await new Promise((ok, err) => ((i.onload = ok), (i.onerror = err), (i.src = data)));
       const c = document.createElement('canvas');
       c.width = c.height = size;
       const g = c.getContext('2d')!;
       g.imageSmoothingQuality = 'high';
-      g.drawImage(i, 0, 0, size, size);
+      if (crop) {
+        const o = (i.naturalWidth - crop) / 2;
+        g.imageSmoothingEnabled = false;
+        g.drawImage(i, o, o, crop, crop, 0, 0, size, size);
+      } else g.drawImage(i, 0, 0, size, size);
       return c.toDataURL('image/webp', q);
     },
-    { data: `data:image/png;base64,${readFileSync(src).toString('base64')}`, size, q },
+    { data: `data:image/png;base64,${readFileSync(src).toString('base64')}`, size, q, crop },
   );
   writeFileSync(resolve(out, 'img', name), Buffer.from(url.split(',')[1], 'base64'));
   return `img/${name}`;
 }
 
 const data = [];
+const seams = {
+  control: null as string | null,
+  /** Mosaic is (SIZE + STEP)² px; overlap bands as fractions of its width, for the overlay. */
+  band: { start: (SIZE - OVERLAP) / (2 * SIZE - OVERLAP), end: SIZE / (2 * SIZE - OVERLAP) },
+  cells: [] as { style: string; model: string; src: string; seam: number | null; pairs: number[] }[],
+};
 try {
   for (const p of PATCHES) {
     const c = (k: string) => resolve(root, 'controls', `${p.id}-${k}.png`);
@@ -56,11 +77,15 @@ try {
       shadow: await toWebp(c('colour'), `${p.id}-shadow.webp`),
       depth: await toWebp(c('depth'), `${p.id}-depth.webp`),
       edges: await toWebp(c('edges'), `${p.id}-edges.webp`),
+      controlCrop: await toWebp(c('colour-noshadow'), `${p.id}-control-crop.webp`, CROP, 0.95, CROP),
+      shadowCrop: await toWebp(c('colour'), `${p.id}-shadow-crop.webp`, CROP, 0.95, CROP),
+      depthCrop: await toWebp(c('depth'), `${p.id}-depth-crop.webp`, CROP, 0.95, CROP),
+      edgesCrop: await toWebp(c('edges'), `${p.id}-edges-crop.webp`, CROP, 0.95, CROP),
       baseF1: base?.f1 ?? null,
-      cells: [] as { style: string; model: string; src: string; f1: number | null; p: number | null; r: number | null; ms: number | null }[],
+      cells: [] as { style: string; model: string; src: string; crop: string; f1: number | null; p: number | null; r: number | null; ms: number | null }[],
     };
     for (const s of STYLES)
-      for (const m of MODELS) {
+      for (const m of COLUMNS) {
         const png = resolve(root, s.id, m.slug, `${p.id}.png`);
         if (!existsSync(png)) continue;
         const meta = existsSync(png.replace(/\.png$/, '.json')) ? JSON.parse(readFileSync(png.replace(/\.png$/, '.json'), 'utf8')) : {};
@@ -69,6 +94,7 @@ try {
           style: s.id,
           model: m.slug,
           src: await toWebp(png, `${p.id}-${s.id}-${m.slug}.webp`),
+          crop: await toWebp(png, `${p.id}-${s.id}-${m.slug}-crop.webp`, CROP, 0.95, CROP),
           f1: f?.f1 ?? null,
           p: f?.precision ?? null,
           r: f?.recall ?? null,
@@ -78,14 +104,33 @@ try {
     data.push(entry);
     console.log('compare', p.id, entry.cells.length, 'paintings');
   }
+  // Seam test mosaics.
+  const seamScores: { style: string; model: string; seam: number; pairs: number[] }[] = existsSync(resolve(root, 'seams.json'))
+    ? JSON.parse(readFileSync(resolve(root, 'seams.json'), 'utf8'))
+    : [];
+  const score = (style: string, model: string) => seamScores.find((x) => x.style === style && x.model === model);
+  const ctrlMosaic = resolve(root, 'controls', 'mosaic.png');
+  if (existsSync(ctrlMosaic)) {
+    seams.control = await toWebp(ctrlMosaic, 'seam-control.webp', 1024, 0.88);
+    for (const s of STYLES)
+      for (const m of SEAM_MODELS) {
+        const png = resolve(root, s.id, m.slug, 'mosaic.png');
+        if (!existsSync(png)) continue;
+        const sc = score(s.id, m.slug);
+        seams.cells.push({ style: s.id, model: m.slug, src: await toWebp(png, `seam-${s.id}-${m.slug}.webp`, 1024, 0.88), seam: sc?.seam ?? null, pairs: sc?.pairs ?? [] });
+      }
+    console.log('compare seams', seams.cells.length, 'mosaics');
+  }
 } finally {
   await browser.close();
 }
 
 const meta = {
   styles: STYLES.map((s) => ({ id: s.id, label: s.label })),
-  models: MODELS.map((m) => ({ slug: m.slug, id: m.id, cost: m.cost })),
+  models: COLUMNS,
+  seamModels: SEAM_MODELS,
   patches: data,
+  seams,
 };
 const tpl = readFileSync(resolve('scripts/paint/compare.html'), 'utf8');
 writeFileSync(resolve(out, 'index.html'), tpl.replace('/*DATA*/null', JSON.stringify(meta)));

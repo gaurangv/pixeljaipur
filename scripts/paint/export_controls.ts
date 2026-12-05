@@ -11,12 +11,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
-import { PATCHES, SIZE, MPP } from './patches';
+import { ALL_PATCHES, PATCHES, SIZE, MPP } from './patches';
 
 const outDir = resolve('data/paint/spike/controls');
 mkdirSync(outDir, { recursive: true });
 const only = process.argv.slice(2);
-const patches = only.length ? PATCHES.filter((p) => only.includes(p.id)) : PATCHES;
+const patches = only.length ? ALL_PATCHES.filter((p) => only.includes(p.id)) : PATCHES;
 
 const server = await createServer({ server: { port: 5180, strictPort: false }, logLevel: 'error' });
 await server.listen();

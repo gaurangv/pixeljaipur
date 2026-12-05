@@ -4,9 +4,9 @@
  * Without --yes it only prints the job list and estimated cost (no network). Results are cached at
  * data/paint/spike/<style>/<model-slug>/<patch>.png (+ .json with prompt, seed, timing, cost).
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { PATCHES } from './patches';
+import { ALL_PATCHES } from './patches';
 import { MODELS, SEEDS, STYLES } from './styles';
 import { download, FalError, imageRef, run, type ImageMode } from './fal';
 
@@ -20,7 +20,7 @@ const pick = <T extends { id: string; slug?: string }>(all: T[], names?: string[
 
 const models = pick(MODELS, opt('models'));
 const styles = pick(STYLES, opt('styles'));
-const patches = pick(PATCHES, opt('patches'));
+const patches = pick(ALL_PATCHES, opt('patches'));
 const go = args.includes('--yes');
 
 const root = resolve('data/paint/spike');
@@ -29,6 +29,15 @@ const jobs = styles.flatMap((s) =>
     patches.map((p) => ({ s, m, p, out: resolve(root, s.id, m.slug, `${p.id}.png`) })),
   ),
 );
+// Style-anchor models: the anchor tile itself is the reference model's painting (copied, free).
+for (const j of jobs)
+  if (j.m.refFrom && j.p.id === j.m.refFrom.patch && !existsSync(j.out)) {
+    const src = resolve(root, j.s.id, j.m.refFrom.slug, `${j.p.id}.png`);
+    if (existsSync(src)) {
+      mkdirSync(dirname(j.out), { recursive: true });
+      copyFileSync(src, j.out);
+    }
+  }
 const todo = jobs.filter((j) => !existsSync(j.out));
 const est = todo.reduce((a, j) => a + j.m.cost, 0);
 console.log(`${jobs.length} jobs, ${jobs.length - todo.length} cached, ${todo.length} to run, est. $${est.toFixed(2)}`);
@@ -46,7 +55,13 @@ async function one(j: (typeof todo)[number]) {
   const control = resolve(root, 'controls', `${j.p.id}-${j.m.control}.png`);
   const seed = SEEDS[j.p.id] ?? 1;
   const t0 = Date.now();
-  const call = async () => j.m.input(j.s.prompt, await imageRef(control, mode), seed);
+  let ref: string | undefined;
+  if (j.m.refFrom) {
+    const refPath = resolve(root, j.s.id, j.m.refFrom.slug, `${j.m.refFrom.patch}.png`);
+    if (!existsSync(refPath)) throw new Error(`paint ${j.m.refFrom.slug} ${j.m.refFrom.patch} first (style anchor)`);
+    ref = await imageRef(refPath, mode);
+  }
+  const call = async () => j.m.input(j.s.prompt, await imageRef(control, mode), seed, ref);
   let res;
   try {
     res = await run(j.m.id, await call());

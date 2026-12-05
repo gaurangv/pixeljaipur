@@ -38,7 +38,9 @@ export interface Model {
   cost: number;
   /** Which control image it takes. */
   control: 'colour-noshadow' | 'depth';
-  input: (prompt: string, image: string, seed: number) => Record<string, unknown>;
+  /** Style anchor: also pass this model's painting of `patch` as a reference image (seam test). */
+  refFrom?: { slug: string; patch: string };
+  input: (prompt: string, image: string, seed: number, ref?: string) => Record<string, unknown>;
 }
 
 export const MODELS: Model[] = [
@@ -83,7 +85,22 @@ export const MODELS: Model[] = [
       seed,
     }),
   },
+  {
+    // Round 2 seam test: tiles after t00 take flux2's t00 painting as a style reference.
+    id: 'fal-ai/flux-2/edit',
+    slug: 'flux2-anchor',
+    cost: 0.036, // second input image adds ~1 MP of input
+    control: 'colour-noshadow',
+    refFrom: { slug: 'flux2', patch: 't00' },
+    input: (prompt, image, seed, ref) => ({
+      prompt: `Image 1 is the layout to repaint. Image 2 is a finished painting of the neighbouring area of the same city: match its colours, palette, paper texture, brushwork and lighting exactly, but take every shape and position only from image 1. ${prompt}`,
+      image_urls: [image, ref],
+      image_size: { width: 1024, height: 1024 },
+      seed,
+      output_format: 'png',
+    }),
+  },
 ];
 
-/** Fixed seed per patch so reruns and styles are comparable. */
-export const SEEDS: Record<string, number> = { hawa: 1101, palace: 2202, gate: 3303 };
+/** Fixed seed per patch so reruns and styles are comparable; the seam-test tiles share one. */
+export const SEEDS: Record<string, number> = { hawa: 1101, palace: 2202, gate: 3303, t00: 4404, t01: 4404, t10: 4404, t11: 4404 };

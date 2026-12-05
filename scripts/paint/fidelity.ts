@@ -8,7 +8,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
-import { PATCHES, SIZE } from './patches';
+import { ALL_PATCHES, SIZE } from './patches';
 
 const root = resolve('data/paint/spike');
 const ctrl = (p: string, kind: string) => resolve(root, 'controls', `${p}-${kind}.png`);
@@ -25,7 +25,7 @@ for (const style of readdirSync(root)) {
     for (const f of readdirSync(md)) if (f.endsWith('.png')) painted.push({ style, model, patch: f.slice(0, -4), path: resolve(md, f) });
   }
 }
-const baseline = PATCHES.filter((p) => existsSync(ctrl(p.id, 'colour-noshadow'))).map((p) => ({
+const baseline = ALL_PATCHES.filter((p) => existsSync(ctrl(p.id, 'colour-noshadow'))).map((p) => ({
   style: 'control',
   model: 'render',
   patch: p.id,

@@ -3,21 +3,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
-/* Layout: patch tabs over a style (rows) × model (columns) grid of square paintings; click a tile for a full-size slider viewer. */
+/* Layout: tabs (one per test patch + seams) over a style (rows) × variant (columns) grid of square paintings; click a tile for a full-size slider viewer. */
 :root {
   --bg: #f5f2f3; --panel: #ffffff; --fg: #2a1f24; --muted: #74656b; --line: #e3d9dc;
   --accent: #b9566a; --accent-ink: #ffffff;
   --good: #2f7d50; --warn: #a8741f; --bad: #b0403a;
+  --band: rgba(185, 86, 106, 0.28);
   --display: "Space Grotesk", system-ui, sans-serif;
   --body: "Inter", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #1a1517; --panel: #241d20; --fg: #efe6e9; --muted: #a8979d; --line: #3a2f33;
-  --accent: #e2879a; --accent-ink: #1a1517; --good: #6cc48f; --warn: #e0b060; --bad: #ec8078; color-scheme: dark } }
+  --accent: #e2879a; --accent-ink: #1a1517; --good: #6cc48f; --warn: #e0b060; --bad: #ec8078; --band: rgba(226, 135, 154, 0.32); color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #1a1517; --panel: #241d20; --fg: #efe6e9; --muted: #a8979d; --line: #3a2f33;
-  --accent: #e2879a; --accent-ink: #1a1517; --good: #6cc48f; --warn: #e0b060; --bad: #ec8078; color-scheme: dark }
+  --accent: #e2879a; --accent-ink: #1a1517; --good: #6cc48f; --warn: #e0b060; --bad: #ec8078; --band: rgba(226, 135, 154, 0.32); color-scheme: dark }
 body { background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.5; }
 .wrap { max-width: 1280px; margin: 0 auto; padding-block: 28px 56px;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -40,27 +41,36 @@ h1 { font-family: var(--display); font-weight: 700; font-size: clamp(1.6rem, 3vw
 .colhead b { font-family: var(--display); font-size: 1rem; letter-spacing: 0; text-transform: none; color: var(--fg); }
 .rowhead { align-self: center; font-weight: 600; }
 .tile { position: relative; padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); cursor: zoom-in; aspect-ratio: 1; max-width: 100%; }
-.tile img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: auto; }
+.tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .tile.empty { cursor: default; display: grid; place-items: center; color: var(--muted); font-size: 0.85rem; }
 .badge { position: absolute; left: 8px; bottom: 8px; font: 600 0.75rem var(--mono); padding: 3px 7px; border-radius: 4px;
   background: var(--panel); color: var(--fg); border-left: 4px solid var(--muted); font-variant-numeric: tabular-nums; }
 .badge.good { border-left-color: var(--good); } .badge.warn { border-left-color: var(--warn); } .badge.bad { border-left-color: var(--bad); }
+.bands { position: absolute; inset: 0; pointer-events: none; }
+.bands i { position: absolute; background: var(--band); }
+.bands .v { top: 0; bottom: 0; left: calc(var(--b0) * 100%); width: calc((var(--b1) - var(--b0)) * 100%); }
+.bands .h { left: 0; right: 0; top: calc(var(--b0) * 100%); height: calc((var(--b1) - var(--b0)) * 100%); }
 .refs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .refs figure { margin: 0; display: grid; gap: 6px; }
 .refs figcaption { font-size: 0.8rem; color: var(--muted); }
-.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.85rem; color: var(--muted); }
+.refs img { border-radius: 6px; border: 1px solid var(--line); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.85rem; color: var(--muted); align-items: center; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
-section.how { border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 0.9rem; max-width: 75ch; }
-
-/* viewer */
-.viewer { position: fixed; inset: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 94%, transparent); display: grid; grid-template-rows: auto 1fr auto;
-  padding: calc(12px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); gap: 10px; }
-.vbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
-.vbar h3 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 1.1rem; flex: 1 1 260px; min-width: 0; }
+section.how { border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 0.9rem; max-width: 75ch; display: grid; gap: 4px; }
+section.how p { margin: 0; }
 .btn { font: 500 0.88rem var(--body); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
 .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 select.btn { padding-right: 8px; }
-.stage { position: relative; justify-self: center; align-self: center; height: 100%; max-height: 100%; aspect-ratio: 1; max-width: 100%; touch-action: none; user-select: none; }
+
+/* viewer */
+.viewer { position: fixed; inset: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 96%, transparent); display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); gap: 10px; }
+.vbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.vbar h3 { margin: 0; font-family: var(--display); font-weight: 500; font-size: 1.1rem; flex: 1 1 240px; min-width: 0; }
+.stagewrap { overflow: auto; display: grid; place-items: center; min-height: 0; }
+.stage { position: relative; height: 100%; max-height: 100%; aspect-ratio: 1; max-width: 100%; touch-action: none; user-select: none; }
+.stage.inapp { height: auto; width: 1020px; max-width: none; max-height: none; }
+.stage.inapp img { image-rendering: pixelated; }
 .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .stage .top { clip-path: inset(0 0 0 var(--cut, 50%)); }
 .stage .edges { mix-blend-mode: multiply; opacity: 0.8; pointer-events: none; }
@@ -73,19 +83,40 @@ select.btn { padding-right: 8px; }
 <div class="wrap">
   <header>
     <h1>Painted Pink City trials</h1>
-    <p class="lede">Three test patches of the PixelJaipur render (rot 0, 1024 px at 0.33 m/px, about 340 m across), repainted by fal.ai models in three styles. Pick the style and model that look right and keep the buildings where they are.</p>
+    <p class="lede">PixelJaipur render patches (rot 0, 1024 px at 0.33 m/px, about 340 m across) repainted by FLUX.2 edit in three styles, plus a local pixel-art pass. The seams tab tests whether neighbouring tiles agree, which decides whether the whole city can be painted tile by tile.</p>
   </header>
   <nav class="tabs" role="tablist" id="tabs"></nav>
-  <div class="patchhead"><h2 id="ptitle"></h2><span class="meta" id="pmeta"></span></div>
-  <div class="scroller"><div class="grid" id="grid"></div></div>
-  <div class="legend" id="legend">
-    <span><i style="background:var(--good)"></i>edges kept (F1 at least 85% of our render's)</span>
-    <span><i style="background:var(--warn)"></i>some drift (60 to 85%)</span>
-    <span><i style="background:var(--bad)"></i>geometry moved (below 60%)</span>
+
+  <div id="patchView">
+    <div style="display:grid;gap:18px">
+      <div class="patchhead"><h2 id="ptitle"></h2><span class="meta" id="pmeta"></span></div>
+      <div class="scroller"><div class="grid" id="grid"></div></div>
+      <div class="legend">
+        <span><i style="background:var(--good)"></i>edges kept (F1 at least 85% of our render's)</span>
+        <span><i style="background:var(--warn)"></i>some drift (60 to 85%)</span>
+        <span><i style="background:var(--bad)"></i>geometry moved (below 60%)</span>
+      </div>
+      <div class="refs" id="refs"></div>
+    </div>
   </div>
-  <div class="refs" id="refs"></div>
+
+  <div id="seamView" hidden>
+    <div style="display:grid;gap:18px">
+      <div class="patchhead"><h2>Seam test: 2 × 2 tiles around Hawa Mahal</h2><span class="meta" id="smeta"></span></div>
+      <div class="legend">
+        <button class="btn" id="bandsBtn" aria-pressed="false">Show overlaps</button>
+        <span><i style="background:var(--good)"></i>seam under 10 (tiles agree)</span>
+        <span><i style="background:var(--warn)"></i>10 to 20 (visible in places)</span>
+        <span><i style="background:var(--bad)"></i>over 20 (obvious seams)</span>
+      </div>
+      <div class="scroller"><div class="grid" id="sgrid"></div></div>
+    </div>
+  </div>
+
   <section class="how">
-    <p><b>How the score works.</b> Each painting's luminance edges (Sobel, same pixel density as the control) are matched against the depth-jump silhouettes of our render, with 2 px tolerance. Our own flat-lit render scores the baseline F1 shown in the patch line; the badge is relative to that, so 100% means the painting keeps silhouettes as well as the render itself. It ignores colour and texture, so judge style by eye.</p>
+    <p><b>Edge score (patches).</b> Each painting's luminance edges are matched against the depth-jump silhouettes of our render with 2 px tolerance. The badge is relative to our own render's score, so 100% means the painting keeps silhouettes as well as the render itself. It ignores colour and texture; judge style by eye.</p>
+    <p><b>Seam score (tiles).</b> Four 1024 px tiles overlap by 256 px. Each was painted on its own; the score is the mean RGB difference (0 to 255) between the two paintings over every overlap band. Our render scores 0.0 there, so any seam comes from the painting. The mosaics blend the bands linearly.</p>
+    <p><b>In-app size</b> (viewer) shows the centre of the painting at 3 screen pixels per painted pixel, as zoom level 3 will draw it.</p>
   </section>
 </div>
 
@@ -99,17 +130,22 @@ select.btn { padding-right: 8px; }
       <option value="depth">depth control</option>
     </select>
     <button class="btn" id="edgesBtn" aria-pressed="false">Edges overlay</button>
+    <button class="btn" id="inappBtn" aria-pressed="false">In-app size</button>
+    <button class="btn" id="vbandsBtn" aria-pressed="false" hidden>Show overlaps</button>
     <button class="btn" id="prev" aria-label="Previous painting">←</button>
     <button class="btn" id="next" aria-label="Next painting">→</button>
     <button class="btn" id="close">Close</button>
   </div>
-  <div class="stage" id="stage">
-    <img id="under" alt="">
-    <img id="over" class="top" alt="">
-    <img id="edgesImg" class="edges" alt="" hidden>
-    <div class="split"></div>
-    <span class="lab" style="left:8px" id="labL">render</span>
-    <span class="lab" style="right:8px">painted</span>
+  <div class="stagewrap">
+    <div class="stage" id="stage">
+      <img id="under" alt="">
+      <img id="over" class="top" alt="">
+      <img id="edgesImg" class="edges" alt="" hidden>
+      <div class="bands" id="vbands" hidden><i class="v"></i><i class="h"></i></div>
+      <div class="split"></div>
+      <span class="lab" style="left:8px" id="labL">render</span>
+      <span class="lab" style="right:8px">painted</span>
+    </div>
   </div>
   <div class="vfoot">
     <input type="range" id="cut" min="0" max="100" value="50" aria-label="Slider position" style="flex:1 1 240px">
@@ -120,80 +156,122 @@ select.btn { padding-right: 8px; }
 <script>
 const D = /*DATA*/null;
 const $ = (id) => document.getElementById(id);
-const modelBy = Object.fromEntries(D.models.map((m) => [m.slug, m]));
 const styleBy = Object.fromEntries(D.styles.map((s) => [s.id, s]));
-let cur = D.patches[0];
-let cells = [], vi = 0;
+const modelBy = Object.fromEntries(D.seamModels.map((m) => [m.slug, m]));
+let cur = D.patches[0], view = 'patch';
+let cells = [], vi = 0, inapp = false;
+document.documentElement.style.setProperty('--b0', D.seams.band.start);
+document.documentElement.style.setProperty('--b1', D.seams.band.end);
 
 const grade = (c, p) => {
   if (c.f1 == null || !p.baseF1) return ['', 'F1 –'];
   const rel = c.f1 / p.baseF1;
   return [rel >= 0.85 ? 'good' : rel >= 0.6 ? 'warn' : 'bad', `F1 ${c.f1.toFixed(2)} · ${Math.round(rel * 100)}%`];
 };
+const seamGrade = (c) => (c.seam == null ? ['', 'seam –'] : [c.seam < 10 ? 'good' : c.seam < 20 ? 'warn' : 'bad', `seam ${c.seam.toFixed(1)}`]);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const bandsEl = () => { const b = el('div', 'bands'); b.append(el('i', 'v'), el('i', 'h')); b.hidden = $('bandsBtn').getAttribute('aria-pressed') !== 'true'; return b; };
 
 function renderTabs() {
-  $('tabs').replaceChildren(...D.patches.map((p) => {
-    const b = document.createElement('button');
-    b.className = 'tab'; b.role = 'tab'; b.setAttribute('aria-selected', p === cur);
-    b.textContent = p.id; const s = document.createElement('small'); s.textContent = p.cells.length; b.append(s);
-    b.onclick = () => { location.hash = p.id; };
+  const items = [...D.patches.map((p) => ({ id: p.id, n: p.cells.length })), ...(D.seams.cells.length ? [{ id: 'seams', n: D.seams.cells.length }] : [])];
+  $('tabs').replaceChildren(...items.map((it) => {
+    const b = el('button', 'tab', it.id); b.role = 'tab';
+    b.setAttribute('aria-selected', view === 'seams' ? it.id === 'seams' : it.id === cur.id);
+    b.append(el('small', null, it.n)); b.onclick = () => { location.hash = it.id; };
     return b;
   }));
 }
 
+function colHeads(g, models) {
+  g.append(document.createElement('div'));
+  for (const m of models) { const h = el('div', 'colhead'); h.append(el('b', null, m.slug), el('span', 'meta', `${m.note}${m.cost ? ` · ~$${m.cost}` : ''}`)); g.append(h); }
+}
+
 function renderPatch() {
-  renderTabs();
   $('ptitle').textContent = cur.label;
   $('pmeta').textContent = `centre (${cur.x}, ${cur.y}) m from Badi Chaupar · render baseline F1 ${cur.baseF1 != null ? cur.baseF1.toFixed(2) : '–'}`;
   const models = D.models.filter((m) => cur.cells.some((c) => c.model === m.slug));
   const styles = D.styles.filter((s) => cur.cells.some((c) => c.style === s.id));
   const g = $('grid'); g.style.setProperty('--cols', Math.max(1, models.length)); g.replaceChildren();
-  g.append(document.createElement('div'));
-  for (const m of models) {
-    const h = document.createElement('div'); h.className = 'colhead';
-    const b = document.createElement('b'); b.textContent = m.slug;
-    const s = document.createElement('span'); s.className = 'meta'; s.textContent = `${m.id} · ~$${m.cost}`;
-    h.append(b, s); g.append(h);
-  }
+  colHeads(g, models);
   cells = [];
   for (const s of styles) {
-    const r = document.createElement('div'); r.className = 'rowhead'; r.textContent = s.label; g.append(r);
+    g.append(el('div', 'rowhead', s.label));
     for (const m of models) {
       const c = cur.cells.find((c) => c.style === s.id && c.model === m.slug);
-      if (!c) { const e = document.createElement('div'); e.className = 'tile empty'; e.textContent = 'not painted'; g.append(e); continue; }
-      const idx = cells.push(c) - 1;
-      const t = document.createElement('button'); t.className = 'tile'; t.setAttribute('aria-label', `${s.label}, ${m.slug}`);
-      const img = document.createElement('img'); img.src = c.src; img.alt = ''; img.loading = 'lazy';
-      const [cls, txt] = grade(c, cur); const bd = document.createElement('span'); bd.className = `badge ${cls}`; bd.textContent = txt;
-      t.append(img, bd); t.onclick = () => openViewer(idx); g.append(t);
+      if (!c) { g.append(el('div', 'tile empty', 'not made')); continue; }
+      const idx = cells.push({ ...c, kind: 'patch' }) - 1;
+      const t = el('button', 'tile'); t.setAttribute('aria-label', `${s.label}, ${m.slug}`);
+      const img = el('img'); img.src = c.src; img.alt = ''; img.loading = 'lazy';
+      const [cls, txt] = grade(c, cur);
+      t.append(img, el('span', `badge ${cls}`, txt)); t.onclick = () => openViewer(idx); g.append(t);
     }
   }
   $('refs').replaceChildren(...[['control', 'Our render, flat light (model input)'], ['shadow', 'Our render, with shadows'], ['depth', 'Depth control'], ['edges', 'Silhouette edges (score reference)']].map(([k, cap]) => {
-    const f = document.createElement('figure');
-    const i = document.createElement('img'); i.src = cur[k]; i.alt = cap; i.loading = 'lazy'; i.style.borderRadius = '6px'; i.style.border = '1px solid var(--line)';
-    const fc = document.createElement('figcaption'); fc.textContent = cap; f.append(i, fc); return f;
+    const f = el('figure'); const i = el('img'); i.src = cur[k]; i.alt = cap; i.loading = 'lazy';
+    f.append(i, el('figcaption', null, cap)); return f;
   }));
+}
+
+function renderSeams() {
+  const S = D.seams;
+  $('smeta').textContent = `4 tiles · 256 px overlaps · our render scores 0.0`;
+  const models = D.seamModels.filter((m) => S.cells.some((c) => c.model === m.slug));
+  const styles = D.styles.filter((s) => S.cells.some((c) => c.style === s.id));
+  const g = $('sgrid'); g.style.setProperty('--cols', Math.max(1, models.length)); g.replaceChildren();
+  colHeads(g, models);
+  cells = [];
+  for (const s of styles) {
+    g.append(el('div', 'rowhead', s.label));
+    for (const m of models) {
+      const c = S.cells.find((c) => c.style === s.id && c.model === m.slug);
+      if (!c) { g.append(el('div', 'tile empty', 'not made')); continue; }
+      const idx = cells.push({ ...c, kind: 'seam' }) - 1;
+      const t = el('button', 'tile'); t.setAttribute('aria-label', `${s.label}, ${m.slug} mosaic`);
+      const img = el('img'); img.src = c.src; img.alt = ''; img.loading = 'lazy';
+      const [cls, txt] = seamGrade(c);
+      t.append(img, bandsEl(), el('span', `badge ${cls}`, txt)); t.onclick = () => openViewer(idx); g.append(t);
+    }
+  }
 }
 
 function showCell() {
   const c = cells[vi];
-  const [, txt] = grade(c, cur);
+  const seam = c.kind === 'seam';
+  for (const id of ['against', 'edgesBtn', 'inappBtn']) $(id).hidden = seam;
+  $('vbandsBtn').hidden = !seam;
+  $('vbands').hidden = !seam || $('vbandsBtn').getAttribute('aria-pressed') !== 'true';
+  const px = inapp && !seam;
+  $('stage').classList.toggle('inapp', px);
+  if (seam) {
+    $('vtitle').textContent = `seam test · ${styleBy[c.style].label} · ${c.model}`;
+    $('over').src = c.src; $('under').src = D.seams.control; $('labL').textContent = 'our render';
+    $('edgesImg').hidden = true;
+    $('vmeta').textContent = `${seamGrade(c)[1]} · per overlap ${c.pairs.map((v) => v.toFixed(1)).join(' / ')} · ${vi + 1} / ${cells.length}`;
+    return;
+  }
+  const k = $('against').value;
   $('vtitle').textContent = `${cur.id} · ${styleBy[c.style].label} · ${c.model}`;
-  $('over').src = c.src;
-  $('under').src = cur[$('against').value];
+  $('over').src = px ? c.crop : c.src;
+  $('under').src = px ? cur[`${k}Crop`] : cur[k];
   $('labL').textContent = $('against').selectedOptions[0].textContent;
-  $('edgesImg').src = cur.edges;
+  $('edgesImg').src = px ? cur.edgesCrop : cur.edges;
+  $('edgesImg').hidden = $('edgesBtn').getAttribute('aria-pressed') !== 'true';
   const pr = c.p != null ? ` · precision ${c.p.toFixed(2)} · recall ${c.r.toFixed(2)}` : '';
-  $('vmeta').textContent = `${txt}${pr}${c.ms ? ` · ${(c.ms / 1000).toFixed(1)} s` : ''} · ${vi + 1} / ${cells.length}`;
+  $('vmeta').textContent = `${grade(c, cur)[1]}${pr}${px ? ' · centre 340 px at 3×' : ''} · ${vi + 1} / ${cells.length}`;
 }
 function openViewer(i) { vi = i; showCell(); $('viewer').hidden = false; $('close').focus(); }
 function closeViewer() { $('viewer').hidden = true; }
 const step = (d) => { vi = (vi + d + cells.length) % cells.length; showCell(); };
 const setCut = (v) => { $('stage').style.setProperty('--cut', `${v}%`); $('cut').value = v; };
+const toggle = (btn, fn) => { $(btn).onclick = (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); fn(on); }; };
 
 $('cut').oninput = (e) => setCut(e.target.value);
 $('against').onchange = showCell;
-$('edgesBtn').onclick = (e) => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', on); $('edgesImg').hidden = !on; };
+toggle('edgesBtn', () => showCell());
+toggle('inappBtn', (on) => { inapp = on; showCell(); });
+toggle('vbandsBtn', () => showCell());
+toggle('bandsBtn', (on) => { for (const b of $('sgrid').querySelectorAll('.bands')) b.hidden = !on; $('vbandsBtn').setAttribute('aria-pressed', on); });
 $('prev').onclick = () => step(-1); $('next').onclick = () => step(1); $('close').onclick = closeViewer;
 $('stage').addEventListener('pointerdown', (e) => {
   const st = $('stage'); st.setPointerCapture(e.pointerId);
@@ -204,7 +282,14 @@ document.addEventListener('keydown', (e) => {
   if ($('viewer').hidden) return;
   if (e.key === 'Escape') closeViewer(); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1);
 });
-function route() { cur = D.patches.find((p) => p.id === location.hash.slice(1)) || D.patches[0]; closeViewer(); renderPatch(); }
+function route() {
+  const h = location.hash.slice(1);
+  view = h === 'seams' && D.seams.cells.length ? 'seams' : 'patch';
+  if (view === 'patch') cur = D.patches.find((p) => p.id === h) || D.patches[0];
+  closeViewer(); renderTabs();
+  $('patchView').hidden = view !== 'patch'; $('seamView').hidden = view !== 'seams';
+  if (view === 'seams') renderSeams(); else renderPatch();
+}
 addEventListener('hashchange', route);
 route();
 </script>
