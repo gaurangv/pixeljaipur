@@ -1,0 +1,242 @@
+{
+  "auto-rickshaw-horn-1.mp3": {
+    "kind": "sfx",
+    "prompt": "Indian auto-rickshaw horn, short nasal rubber-bulb style beep, close, street background very quiet",
+    "duration": 2,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.6,
+    "generated": "2026-12-05",
+    "bytes": 33061
+  },
+  "bazaar-crowd-evening.mp3": {
+    "kind": "sfx",
+    "prompt": "Busy old-city bazaar in Jaipur, India at dusk: many people talking in Hindi and Rajasthani, shopkeepers calling out, footsteps, bicycle bells, distant scooters, no music, no melody, no singing, continuous seamless ambience",
+    "duration": 30,
+    "loop": true,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 481114
+  },
+  "auto-rickshaw-horn-2.mp3": {
+    "kind": "sfx",
+    "prompt": "Indian auto-rickshaw horn, short nasal rubber-bulb style beep, close, street background very quiet",
+    "duration": 2,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.6,
+    "generated": "2026-12-05",
+    "bytes": 33061
+  },
+  "auto-rickshaw-horn-3.mp3": {
+    "kind": "sfx",
+    "prompt": "Indian auto-rickshaw horn, short nasal rubber-bulb style beep, close, street background very quiet",
+    "duration": 2,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.6,
+    "generated": "2026-12-05",
+    "bytes": 33061
+  },
+  "auto-rickshaw-horn-4.mp3": {
+    "kind": "sfx",
+    "prompt": "Indian auto-rickshaw horn, short nasal rubber-bulb style beep, close, street background very quiet",
+    "duration": 2,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.6,
+    "generated": "2026-12-05",
+    "bytes": 33061
+  },
+  "temple-bells-aarti-1.mp3": {
+    "kind": "sfx",
+    "prompt": "Hindu temple evening aarti: small brass hand bell (ghanti) rung rapidly and steadily, a conch faintly at the start, light reverb of a stone temple, no music, no melody, no singing, no chanting",
+    "duration": 8,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 129192
+  },
+  "traffic-hum-india.mp3": {
+    "kind": "sfx",
+    "prompt": "Steady Indian city street traffic ambience from a little distance: auto-rickshaw two-stroke engines, scooters and motorbikes passing, a few faint far-away horns, no music, no melody, no singing, continuous seamless background",
+    "duration": 30,
+    "loop": true,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 481114
+  },
+  "temple-bells-aarti-2.mp3": {
+    "kind": "sfx",
+    "prompt": "Hindu temple evening aarti: small brass hand bell (ghanti) rung rapidly and steadily, a conch faintly at the start, light reverb of a stone temple, no music, no melody, no singing, no chanting",
+    "duration": 8,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 129192
+  },
+  "pigeons-takeoff-1.mp3": {
+    "kind": "sfx",
+    "prompt": "A flock of pigeons suddenly taking off together, loud flurry of wing flaps fading away, outdoors",
+    "duration": 3,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.5,
+    "generated": "2026-12-05",
+    "bytes": 48944
+  },
+  "pigeons-takeoff-2.mp3": {
+    "kind": "sfx",
+    "prompt": "A flock of pigeons suddenly taking off together, loud flurry of wing flaps fading away, outdoors",
+    "duration": 3,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.5,
+    "generated": "2026-12-05",
+    "bytes": 48944
+  },
+  "pigeons-takeoff-3.mp3": {
+    "kind": "sfx",
+    "prompt": "A flock of pigeons suddenly taking off together, loud flurry of wing flaps fading away, outdoors",
+    "duration": 3,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.5,
+    "generated": "2026-12-05",
+    "bytes": 48944
+  },
+  "pigeons-cooing.mp3": {
+    "kind": "sfx",
+    "prompt": "Many rock pigeons cooing softly on stone ledges of an old sandstone building, occasional wing flaps, gentle distant city murmur, no music, no melody, no singing, continuous seamless ambience",
+    "duration": 30,
+    "loop": true,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 481114
+  },
+  "temple-bell-single-2.mp3": {
+    "kind": "sfx",
+    "prompt": "One strike of a large heavy brass temple bell (ghanta) hanging in a stone temple, clean strike and long shimmering decay, outdoors, nothing else",
+    "duration": 5,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.6,
+    "generated": "2026-12-05",
+    "bytes": 81127
+  },
+  "temple-bell-single-1.mp3": {
+    "kind": "sfx",
+    "prompt": "One strike of a large heavy brass temple bell (ghanta) hanging in a stone temple, clean strike and long shimmering decay, outdoors, nothing else",
+    "duration": 5,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.6,
+    "generated": "2026-12-05",
+    "bytes": 81127
+  },
+  "temple-bell-single-3.mp3": {
+    "kind": "sfx",
+    "prompt": "One strike of a large heavy brass temple bell (ghanta) hanging in a stone temple, clean strike and long shimmering decay, outdoors, nothing else",
+    "duration": 5,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.6,
+    "generated": "2026-12-05",
+    "bytes": 81127
+  },
+  "chai-seller-call-1.mp3": {
+    "kind": "sfx",
+    "prompt": "An Indian street chai seller calling out \"chai, garam chai\" in a sing-song voice, a little distant, outdoor market background very quiet",
+    "duration": 3,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 48944
+  },
+  "chai-seller-call-2.mp3": {
+    "kind": "sfx",
+    "prompt": "An Indian street chai seller calling out \"chai, garam chai\" in a sing-song voice, a little distant, outdoor market background very quiet",
+    "duration": 3,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 48944
+  },
+  "chai-seller-call-3.mp3": {
+    "kind": "sfx",
+    "prompt": "An Indian street chai seller calling out \"chai, garam chai\" in a sing-song voice, a little distant, outdoor market background very quiet",
+    "duration": 3,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 48944
+  },
+  "chai-seller-call-4.mp3": {
+    "kind": "sfx",
+    "prompt": "An Indian street chai seller calling out \"chai, garam chai\" in a sing-song voice, a little distant, outdoor market background very quiet",
+    "duration": 3,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 48944
+  },
+  "morning-birds-india.mp3": {
+    "kind": "sfx",
+    "prompt": "Early morning birdsong in an Indian city: house sparrows chirping, mynas, a koel calling in the distance, parakeets now and then, quiet street, no music, no melody, no singing, continuous seamless ambience",
+    "duration": 30,
+    "loop": true,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 481114
+  },
+  "crickets-night.mp3": {
+    "kind": "sfx",
+    "prompt": "Warm dry night in Rajasthan: crickets chirping steadily, very faint distant city hum, no music, no melody, no singing, continuous seamless ambience",
+    "duration": 30,
+    "loop": true,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 481114
+  },
+  "dog-barking-distant-1.mp3": {
+    "kind": "sfx",
+    "prompt": "A street dog barking a few times far away across rooftops at night, echoing slightly, quiet night background",
+    "duration": 3,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 48944
+  },
+  "dog-barking-distant-2.mp3": {
+    "kind": "sfx",
+    "prompt": "A street dog barking a few times far away across rooftops at night, echoing slightly, quiet night background",
+    "duration": 3,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 48944
+  },
+  "dog-barking-distant-3.mp3": {
+    "kind": "sfx",
+    "prompt": "A street dog barking a few times far away across rooftops at night, echoing slightly, quiet night background",
+    "duration": 3,
+    "loop": false,
+    "model": "eleven_text_to_sound_v3",
+    "influence": 0.4,
+    "generated": "2026-12-05",
+    "bytes": 48944
+  }
+}
