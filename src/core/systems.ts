@@ -32,6 +32,11 @@ export interface WorldContext {
   refreshShadows(): void;
   /** Recolour the backdrop gradient around the diorama (palette hex values). */
   setBackdrop(top: number, bottom: number): void;
+  /**
+   * Painted mode (?painted=1): colour grade multiplied onto the daylight painting (palette hex,
+   * white = untouched). Absent when the painting isn't shown.
+   */
+  setPaintTint?(hex: number): void;
   /** HTML layer over the canvas for UI (pointer-events: none on the layer itself). */
   overlay: HTMLElement;
   params: URLSearchParams;
