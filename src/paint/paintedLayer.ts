@@ -29,27 +29,15 @@ import { pickLevel, visibleCells, type CellPlacement, type PaintManifest, type P
 
 type Urls = Record<string, string>;
 
-// Dev also picks up the controls pyramid (our own renders: an exact alignment check with
-// ?paintsrc=controls); builds only ship the painting.
-const manifests = (
-  import.meta.env.DEV
-    ? import.meta.glob('../../data/paint/city/*/pyramid/manifest.json', { import: 'default', eager: true })
-    : import.meta.glob('../../data/paint/city/illustration/pyramid/manifest.json', { import: 'default', eager: true })
-) as Record<string, PaintManifest>;
-const cellUrls = (
-  import.meta.env.DEV
-    ? import.meta.glob('../../data/paint/city/*/pyramid/*/*.webp', { query: '?url&no-inline', import: 'default', eager: true })
-    : import.meta.glob('../../data/paint/city/illustration/pyramid/*/*.webp', { query: '?url&no-inline', import: 'default', eager: true })
-) as Urls;
-
-/** Pyramid sources found at build time, best first. */
-export function paintSources(): string[] {
-  const found = Object.keys(manifests).map((p) => p.split('/').at(-3)!);
-  return found.sort((a, b) => (a === 'illustration' ? -1 : b === 'illustration' ? 1 : a.localeCompare(b)));
-}
+// Only the painting is bundled (a glob emits every file it matches, even unused ones).
+const PREFIX = '../../data/paint/city/illustration/pyramid/';
+const manifest = Object.values(import.meta.glob('../../data/paint/city/illustration/pyramid/manifest.json', { import: 'default', eager: true }))[0] as
+  | PaintManifest
+  | undefined;
+const cellUrls = import.meta.glob('../../data/paint/city/illustration/pyramid/*/*.webp', { query: '?url&no-inline', import: 'default', eager: true }) as Urls;
 
 /** True when a painted pyramid was bundled (the toggle and ?painted=1 need one). */
-export const hasPainting = () => paintSources().length > 0;
+export const hasPainting = () => !!manifest;
 
 /** Decoded cells kept around (512² RGBA = 1 MB each). */
 const CACHE = 64;
@@ -83,16 +71,21 @@ export class PaintedLayer {
   private lastKey = '';
   private dirty = true;
 
-  /** `onLoad` is called when a cell finishes loading (ask for a frame). */
+  /**
+   * `onLoad` is called when a cell finishes loading (ask for a frame). `devSource` (dev server
+   * only) loads the same cells from another pyramid of the same grid, straight from
+   * data/paint/city/<devSource>/pyramid/, e.g. `controls` (our own renders: an exact alignment check).
+   */
   constructor(
-    source: string,
+    m: PaintManifest,
     private readonly onLoad: () => void,
+    devSource?: string,
   ) {
-    this.source = source;
-    const prefix = `../../data/paint/city/${source}/pyramid/`;
-    this.manifest = manifests[`${prefix}manifest.json`];
+    this.manifest = m;
+    this.source = devSource ?? m.source;
     for (const [path, url] of Object.entries(cellUrls)) {
-      if (path.startsWith(prefix)) this.urls.set(path.slice(prefix.length, -5), url); // "z/cx_cy"
+      const key = path.slice(PREFIX.length, -5); // "z/cx_cy"
+      this.urls.set(key, devSource ? `/data/paint/city/${devSource}/pyramid/${key}.webp` : url);
     }
     this.canvas.width = this.canvas.height = 1;
     this.g = this.canvas.getContext('2d')!;
@@ -211,13 +204,12 @@ export class PaintedLayer {
   }
 }
 
-/** The painted layer for `?painted=1` (`?paintsrc=` picks a source), or null with a console note. */
+/** The painted layer for `?painted=1` (dev: `?paintsrc=controls`), or null with a console note. */
 export function createPaintedLayer(params: URLSearchParams, onLoad: () => void): PaintedLayer | null {
-  const sources = paintSources();
-  if (!sources.length) {
-    console.info('[pixeljaipur] painted=1: no painted pyramid in data/paint/city/*/pyramid/, showing the 3D city');
+  if (!manifest) {
+    console.info('[pixeljaipur] painted=1: no painted pyramid in data/paint/city/illustration/pyramid/, showing the 3D city');
     return null;
   }
-  const want = params.get('paintsrc');
-  return new PaintedLayer(want && sources.includes(want) ? want : sources[0], onLoad);
+  const dev = import.meta.env.DEV ? (params.get('paintsrc') ?? undefined) : undefined;
+  return new PaintedLayer(manifest, onLoad, dev && /^[a-z0-9-]+$/.test(dev) ? dev : undefined);
 }
