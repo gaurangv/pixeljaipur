@@ -95,6 +95,28 @@ try {
       await page.waitForFunction(() => window.__pjReady === true, null, { timeout: 60_000 });
       await page.screenshot({ path: resolve(outDir, `${p.id}-${suffix}.png`) });
       if (city) {
+        // Coverage mask: white where the scene has geometry, black where the packed-depth view
+        // shows empty space (pure white). The painter invents buildings in the empty backdrop,
+        // so pyramid.ts drops painted pixels outside this mask.
+        await page.evaluate(() => window.__pjPaint!.view(1));
+        const mask = await page.evaluate(() => {
+          const src = document.querySelector<HTMLCanvasElement>('#scene')!;
+          const c = document.createElement('canvas');
+          c.width = src.width;
+          c.height = src.height;
+          const g = c.getContext('2d')!;
+          g.drawImage(src, 0, 0);
+          const img = g.getImageData(0, 0, c.width, c.height);
+          const px = img.data;
+          for (let i = 0; i < px.length; i += 4) {
+            const empty = px[i] === 255 && px[i + 1] === 255 && px[i + 2] === 255;
+            px[i] = px[i + 1] = px[i + 2] = empty ? 0 : 255;
+            px[i + 3] = 255;
+          }
+          g.putImageData(img, 0, 0);
+          return c.toDataURL('image/png');
+        });
+        writeFileSync(resolve(outDir, `${p.id}-mask.png`), Buffer.from(mask.split(',')[1], 'base64'));
         await page.evaluate(() => window.__pjPaint!.view(2));
         await page.screenshot({ path: resolve(outDir, `${p.id}-edges.png`) });
       } else if (suffix === 'colour') {

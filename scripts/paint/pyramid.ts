@@ -67,14 +67,19 @@ const bx1 = Math.max(...tiles.map(tx)) + SIZE, by1 = Math.max(...tiles.map(ty)) 
 const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
 const page = await browser.newPage();
 await page.evaluate('window.__name = (f) => f'); // tsx keepNames helper used inside evaluate()
-await page.exposeFunction('pjTile', (id: string) => `data:image/png;base64,${readFileSync(tilePath(id)).toString('base64')}`);
+// 'mask:<id>' = the tile's coverage mask (export_controls.ts); null when there is none (all covered).
+const maskPath = (id: string) => resolve(root, 'controls', `${id}-mask.png`);
+await page.exposeFunction('pjTile', (id: string) => {
+  const path = id.startsWith('mask:') ? maskPath(id.slice(5)) : tilePath(id);
+  return existsSync(path) ? `data:image/png;base64,${readFileSync(path).toString('base64')}` : null;
+});
 await page.exposeFunction('pjFile', (p: string) => (existsSync(p) ? `data:image/webp;base64,${readFileSync(p).toString('base64')}` : null));
 
 // Page-side helpers: an LRU of decoded tiles (row-major passes need about two tile rows).
 await page.evaluate(
   ({ size, cap }) => {
     const w = window as any;
-    const cache = new Map<string, Uint8ClampedArray>();
+    const cache = new Map<string, Uint8ClampedArray | null>();
     const load = (src: string) =>
       new Promise<HTMLImageElement>((ok, err) => {
         const i = new Image();
@@ -85,7 +90,7 @@ await page.evaluate(
     w.pjLoad = load;
     w.pjPixels = async (id: string) => {
       const hit = cache.get(id);
-      if (hit) {
+      if (hit !== undefined) {
         cache.delete(id);
         cache.set(id, hit);
         return hit;
@@ -93,7 +98,12 @@ await page.evaluate(
       const c = document.createElement('canvas');
       c.width = c.height = size;
       const g = c.getContext('2d')!;
-      g.drawImage(await load(await w.pjTile(id)), 0, 0, size, size);
+      const src = await w.pjTile(id);
+      if (!src) {
+        cache.set(id, null);
+        return null;
+      }
+      g.drawImage(await load(src), 0, 0, size, size);
       const px = g.getImageData(0, 0, size, size).data;
       cache.set(id, px);
       if (cache.size > cap) cache.delete(cache.keys().next().value!);
@@ -141,14 +151,17 @@ try {
             Math.min(lo ? (v + 0.5) / overlap : 1, hi ? (size - v - 0.5) / overlap : 1, 1);
           for (const c of cover) {
             const px: Uint8ClampedArray = await w.pjPixels(c.id);
+            // Painted pixels outside the scene (the empty backdrop) get no weight: they stay transparent.
+            const mk: Uint8ClampedArray | null = await w.pjPixels(`mask:${c.id}`);
             const ya = Math.max(0, c.oy), yb = Math.min(cell, c.oy + size);
             const xa = Math.max(0, c.ox), xb = Math.min(cell, c.ox + size);
             for (let y = ya; y < yb; y++) {
               const ly = y - c.oy, wy = ramp(ly, c.u, c.d);
               for (let x = xa; x < xb; x++) {
-                const lx = x - c.ox, wgt = wy * ramp(lx, c.l, c.r);
+                const lx = x - c.ox, j = 4 * (ly * size + lx);
+                const wgt = wy * ramp(lx, c.l, c.r) * (mk ? mk[j] / 255 : 1);
                 if (wgt <= 0) continue;
-                const i = y * cell + x, j = 4 * (ly * size + lx);
+                const i = y * cell + x;
                 acc[3 * i] += wgt * px[j];
                 acc[3 * i + 1] += wgt * px[j + 1];
                 acc[3 * i + 2] += wgt * px[j + 2];
@@ -252,25 +265,36 @@ try {
       async ({ p, size, step, overlap }) => {
         const w = window as any;
         const A: Uint8ClampedArray = await w.pjPixels(p.a), Bp: Uint8ClampedArray = await w.pjPixels(p.b);
+        const MA: Uint8ClampedArray | null = await w.pjPixels(`mask:${p.a}`), MB: Uint8ClampedArray | null = await w.pjPixels(`mask:${p.b}`);
+        // Only pixels inside the scene in both tiles count (the backdrop is dropped anyway).
+        const ok = (x: number, y: number) =>
+          (!MA || MA[4 * ((p.h ? y : y + step) * size + (p.h ? x + step : x))] >= 128) && (!MB || MB[4 * (y * size + x)] >= 128);
         const ww = p.h ? overlap : size, hh = p.h ? size : overlap;
         const pa = (x: number, y: number, ch: number) => A[4 * ((p.h ? y : y + step) * size + (p.h ? x + step : x)) + ch];
         const pb = (x: number, y: number, ch: number) => Bp[4 * (y * size + x) + ch];
         let s = 0, n = 0;
-        for (let y = 0; y < hh; y++) for (let x = 0; x < ww; x++) for (let ch = 0; ch < 3; ch++) (s += Math.abs(pa(x, y, ch) - pb(x, y, ch))), n++;
+        for (let y = 0; y < hh; y++)
+          for (let x = 0; x < ww; x++) {
+            if (!ok(x, y)) continue;
+            for (let ch = 0; ch < 3; ch++) (s += Math.abs(pa(x, y, ch) - pb(x, y, ch))), n++;
+          }
         const B = 16;
         let ts = 0, tn = 0;
         for (let by = 0; by < hh; by += B)
           for (let bx = 0; bx < ww; bx += B)
             for (let ch = 0; ch < 3; ch++) {
-              let sa = 0, sb = 0;
-              for (let y = by; y < by + B; y++) for (let x = bx; x < bx + B; x++) (sa += pa(x, y, ch)), (sb += pb(x, y, ch));
-              ts += Math.abs(sa - sb) / (B * B);
+              let sa = 0, sb = 0, k = 0;
+              for (let y = by; y < by + B; y++)
+                for (let x = bx; x < bx + B; x++) if (ok(x, y)) (sa += pa(x, y, ch)), (sb += pb(x, y, ch)), k++;
+              if (k < (B * B) / 2) continue; // mostly backdrop
+              ts += Math.abs(sa - sb) / k;
               tn++;
             }
-        return { seam: s / n, tone: ts / tn };
+        return { seam: n ? s / n : 0, tone: tn ? ts / tn : 0, covered: n > 0 };
       },
       { p, size: SIZE, step: STEP, overlap: OVERLAP },
     );
+    if (!r.covered) continue; // overlap is all backdrop
     seams.push({ a: p.a, b: p.b, dir: p.h ? 'right' : 'down', seam: +r.seam.toFixed(2), tone: +r.tone.toFixed(2) });
   }
   seams.sort((x, y) => y.tone - x.tone);
@@ -285,7 +309,7 @@ try {
     for (const t of tiles) {
       const edges = resolve(root, 'controls', `${t.id}-edges.png`);
       if (!existsSync(edges)) continue;
-      const s = await scoreEdges(page, tilePath(t.id), edges);
+      const s = await scoreEdges(page, tilePath(t.id), edges, existsSync(maskPath(t.id)) ? maskPath(t.id) : undefined);
       fid.push({ tile: t.id, f1: +s.f1.toFixed(3), precision: +s.precision.toFixed(3), recall: +s.recall.toFixed(3), flagged: s.f1 < FLAG_F1 });
     }
     fid.sort((a, b) => a.f1 - b.f1);

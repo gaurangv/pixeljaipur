@@ -32,10 +32,13 @@ const baseline = ALL_PATCHES.filter((p) => existsSync(ctrl(p.id, 'colour-noshado
   path: ctrl(p.id, 'colour-noshadow'),
 }));
 
-/** Edge P/R/F1 of one image against a control's depth-jump edges (both SIZE x SIZE PNGs). */
-export async function scoreEdges(page: Page, imgPath: string, edgesPath: string) {
+/**
+ * Edge P/R/F1 of one image against a control's depth-jump edges (both SIZE x SIZE PNGs). With a
+ * coverage mask (white = scene, black = empty backdrop) only pixels inside the mask count.
+ */
+export async function scoreEdges(page: Page, imgPath: string, edgesPath: string, maskPath?: string) {
   return page.evaluate(
-    async ({ img, edges, size }) => {
+    async ({ img, edges, mask, size }) => {
       const load = (src: string) =>
         new Promise<HTMLImageElement>((ok, err) => {
           const i = new Image();
@@ -52,10 +55,12 @@ export async function scoreEdges(page: Page, imgPath: string, edgesPath: string)
       };
       const n = size * size;
       // Control edges: dark pixels.
+      const mk = mask ? await pixels(mask) : null;
+      const inside = (i: number) => !mk || mk[4 * i] >= 128;
       const ce = await pixels(edges);
       const ctrlE = new Uint8Array(n);
       let ctrlCount = 0;
-      for (let i = 0; i < n; i++) if (ce[4 * i] < 128) (ctrlE[i] = 1), ctrlCount++;
+      for (let i = 0; i < n; i++) if (ce[4 * i] < 128 && inside(i)) (ctrlE[i] = 1), ctrlCount++;
       // Painted: Sobel magnitude on luminance.
       const pp = await pixels(img);
       const lum = new Float32Array(n);
@@ -66,7 +71,7 @@ export async function scoreEdges(page: Page, imgPath: string, edgesPath: string)
           const i = y * size + x;
           const gx = lum[i - size + 1] + 2 * lum[i + 1] + lum[i + size + 1] - lum[i - size - 1] - 2 * lum[i - 1] - lum[i + size - 1];
           const gy = lum[i + size - 1] + 2 * lum[i + size] + lum[i + size + 1] - lum[i - size - 1] - 2 * lum[i - size] - lum[i - size + 1];
-          mag[i] = Math.hypot(gx, gy);
+          mag[i] = inside(i) ? Math.hypot(gx, gy) : 0;
         }
       // Threshold so painted edge density = control edge density.
       const sorted = Float32Array.from(mag).sort();
@@ -95,7 +100,7 @@ export async function scoreEdges(page: Page, imgPath: string, edgesPath: string)
       const f1 = precision + recall ? (2 * precision * recall) / (precision + recall) : 0;
       return { precision, recall, f1 };
     },
-    { img: uri(imgPath), edges: uri(edgesPath), size: SIZE },
+    { img: uri(imgPath), edges: uri(edgesPath), mask: maskPath ? uri(maskPath) : null, size: SIZE },
   );
 }
 
