@@ -32,7 +32,7 @@ const city = opt('grid')?.[0] === 'city';
 /** The painted city's fixed style, model and seed (the seam test's shared seed). */
 const CITY_STYLE = 'illustration';
 const CITY_MODEL = 'flux2';
-const CITY_SEED = 4404;
+const CITY_SEED = 5505; // pilot round 2 seed (with CITY_PROMPT_SUFFIX)
 /**
  * Pilot fix: r8c12 turned a cream wing pink and r8c13/r9c13 bleached pink houses white, so the
  * city run asks explicitly to keep each building's colour and an even exposure.
