@@ -10,6 +10,7 @@ import { unitArch, unitBox, unitCylinder, unitDome, unitFinial, unitHemisphere }
  *   Mubarak Mahal courtyard (south): the ivory 2-storey Mubarak Mahal on a terrace, inside a
  *     pink 2-storey ring with Virendra Pol (east) and Rajendra Pol (north, marble elephants).
  *   Sarvato Bhadra courtyard (north of Rajendra Pol): the open pink Diwan-i-Khas hall.
+ *   Diwan-i-Aam (east of it): the hall of public audience, arcaded on its long sides.
  *   Pritam Niwas Chowk (west of it): the four painted season gates (Peacock, Lotus, Leheriya, Rose).
  *   Chandra Mahal (north): seven stepped storeys, pale cream, Mukut Mandir's curved roof and
  *     the five-colour flag on top.
@@ -152,6 +153,30 @@ export const PALACE = {
 
   /** Diwan-i-Khas / Sarvato Bhadra (way/455721904): open arcaded hall on a raised floor. */
   diwanIKhas: { rect: [-10.2, 17.2, 36, 64] as Rect, plinthH: 1.3, h: 6.8, bays: 5 },
+
+  /**
+   * Diwan-i-Aam / Sabha Niwas (way/520999484): the hall of public audience east of the
+   * Sarvato Bhadra court, on a raised plinth, open arcades on its long (north and south) sides,
+   * solid end walls, flat roof with a parapet and corner kiosks.
+   */
+  diwanIAam: {
+    rect: [56.2, 85, 26.7, 51.7] as Rect,
+    plinthH: 1.2,
+    plinthGrow: 1.4,
+    /** Arcade: bays along each long side, pier width, arch spring height above the floor. */
+    bays: 7,
+    pierW: 1.2,
+    /** Arch head rise as a share of its width (0.5 = round; taller reads as a cusped/pointed arch). */
+    archRise: 0.65,
+    springH: 4.4,
+    /** Upper wall (spandrels) from the spring to the cornice. */
+    h: 7.4,
+    /** Dark interior seen through the arcade, set back from the long sides. */
+    depth: 2.2,
+    endWall: 1.0,
+    steps: { w: 7, n: 3, tread: 0.5 },
+    kiosk: 2.6,
+  },
 
   /** Chandra Mahal (way/521002319): seven storeys, stepping back, front (south) on the chowk. */
   chandra: {
@@ -454,6 +479,61 @@ function diwanIKhas(P: Parts): void {
   }
 }
 
+function diwanIAam(P: Parts): void {
+  const d = PALACE.diwanIAam;
+  const r = d.rect;
+  const poly = rect(r[0], r[1], r[2], r[3]);
+  const y0 = d.plinthH;
+  const spring = y0 + d.springH;
+  const top = y0 + d.h;
+  // plinth, its marble edge, and steps up the middle of both long sides
+  boxUV(P.plinth, r, 0, y0, d.plinthGrow);
+  boxUV(P.marble, r, y0 - 0.15, y0, d.plinthGrow + 0.05);
+  const cu = (r[0] + r[1]) / 2;
+  for (let k = 0; k < d.steps.n; k++) {
+    const out = d.plinthGrow + (k + 1) * d.steps.tread;
+    const h = y0 * (1 - (k + 1) / (d.steps.n + 1));
+    const hw = d.steps.w / 2;
+    boxUV(P.terrace, [cu - hw, cu + hw, r[2] - out, r[2]], 0, h);
+    boxUV(P.terrace, [cu - hw, cu + hw, r[3], r[3] + out], 0, h);
+  }
+  // floor, dark interior, solid end walls, the upper wall over the arcades
+  boxUV(P.marble, r, y0, y0 + 0.08);
+  boxUV(P.opening, [r[0] + d.endWall, r[1] - d.endWall, r[2] + d.depth, r[3] - d.depth], y0, spring);
+  for (const [u0, u1] of [[r[0], r[0] + d.endWall], [r[1] - d.endWall, r[1]]]) boxUV(P.mass, [u0, u1, r[2], r[3]], y0, spring);
+  boxUV(P.mass, r, spring, top);
+  boxUV(P.roof, r, top, top + 0.06);
+  boxUV(P.trim, r, top - 0.4, top, 0.35); // cornice
+  // open arcades: piers along the long sides, a dark cusped arch head between each pair
+  const span = (r[1] - r[0]) / d.bays;
+  for (const e of edgesOf(poly)) {
+    if (Math.abs(e.n[1]) < 0.5) continue;
+    for (let i = 0; i <= d.bays; i++) {
+      const s = Math.min(Math.max(i * span, d.pierW / 2), e.len - d.pierW / 2);
+      onFace(P.massCream, e, s, (y0 + spring) / 2, d.pierW, spring - y0, d.pierW, -d.pierW / 2 + 0.05);
+      onFace(P.trim, e, s, y0 + 0.2, d.pierW + 0.3, 0.4, d.pierW + 0.3, -d.pierW / 2 + 0.05); // pier base
+    }
+    for (let i = 0; i < d.bays; i++) {
+      const w = span - d.pierW;
+      onFace(P.openingTop, e, (i + 0.5) * span, spring + (w * d.archRise) / 2, w, 2 * w * d.archRise, 0.08, 0.04);
+    }
+  }
+  // end walls: three tall blind arches below, small windows above
+  for (const e of edgesOf(poly)) {
+    if (Math.abs(e.n[0]) < 0.5) continue;
+    for (const s of [0.25, 0.5, 0.75].map((f) => f * e.len)) {
+      onFace(P.opening, e, s, y0 + 0.4 + 1.3, 2.2, 2.6, 0.08, 0.04);
+      onFace(P.openingTop, e, s, y0 + 3.0 + 0.55, 2.2, 2.2, 0.08, 0.04);
+    }
+    for (const s of spaced(e.len, 3.4, 1.4)) onFace(P.opening, e, s, spring + 1.4, 0.8, 1.1, 0.08, 0.04);
+  }
+  parapet(poly, top, P.trim, 0.6);
+  const k = d.kiosk / 2 + 0.3;
+  for (const [u, v] of [[r[0] + k, r[2] + k], [r[1] - k, r[2] + k], [r[0] + k, r[3] - k], [r[1] - k, r[3] - k]] as UV[]) {
+    chhatri(P, u, v, top, d.kiosk, P.marble);
+  }
+}
+
 function chandraMahal(P: Parts): void {
   const c = PALACE.chandra;
   const cu = (c.rect[0] + c.rect[1]) / 2;
@@ -560,6 +640,7 @@ export function cityPalaceParts(): Batch[] {
   for (const w of PALACE.wings) wing(P, w);
   mubarakMahal(P);
   diwanIKhas(P);
+  diwanIAam(P);
   chandraMahal(P);
   for (const g of PALACE.gates) gate(P, g);
   for (const [u, v] of PALACE.elephants) elephant(P, u, v);

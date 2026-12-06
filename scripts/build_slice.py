@@ -312,7 +312,9 @@ def load_landmarks(sl: str, feats, centerlines, raw_osm: dict, clip, roads, majo
                     pts = [(q["lon"], q["lat"]) for q in el.get("geometry") or [] if q]
                     if len(pts) >= 2:
                         lines.append((f"way/{el['id']}", LineString(to_local(np.array(pts)))))
-            lines = [(i, ln.intersection(clip)) for i, ln in sorted(lines)]
+            # Curated stretches OSM doesn't map yet (local metres, approximate; scripts/trace_wall.py).
+            lines += [(c_ln["id"], LineString(c_ln["pts"])) for c_ln in r.get("lines", [])]
+            lines = [(i, ln.intersection(clip)) for i, ln in sorted(lines, key=lambda t: t[0])]
             lines = [(i, piece) for i, ln in lines for piece in to_polys_lines(ln) if piece.length > 1]
             gates = city_gates(sl, raw_osm, centerlines, clip, to_local)
             for g in gates:  # curated fixes: position (local metres), passage width, arch count

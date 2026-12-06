@@ -116,6 +116,94 @@
       "priority": 3,
       "blurb": "A slender seven-storey tower raised by Sawai Ishwari Singh in 1749 to mark a victory; it rises above the shops of Tripolia Bazaar.",
       "review": true
+    },
+    {
+      "id": "chandpol",
+      "name": "Chandpol",
+      "nameHi": "चाँदपोल",
+      "wiki": null,
+      "zone": "circle:-1712.3,429.72,12",
+      "height": 14,
+      "priority": 3,
+      "blurb": "The Moon Gate, the main gate in the western city wall, at the end of Chandpol Bazaar. It faces Suraj Pol, the Sun Gate, across the city on the east-west axis of the 1727 plan.",
+      "review": true
+    },
+    {
+      "id": "suraj-pol",
+      "name": "Suraj Pol",
+      "nameHi": "सूरजपोल",
+      "wiki": null,
+      "zone": "circle:1807.09,-368.8,12",
+      "height": 14,
+      "priority": 3,
+      "blurb": "The Sun Gate in the eastern city wall, at the end of the long bazaar running east from Badi Chaupar. The road beyond leads towards Galta in the hills; across the city Chandpol, the Moon Gate, answers it.",
+      "review": true
+    },
+    {
+      "id": "zorawar-singh-gate",
+      "name": "Zorawar Singh Gate",
+      "nameHi": "ज़ोरावर सिंह गेट",
+      "wiki": null,
+      "zone": "circle:647.04,1357.33,12",
+      "height": 14,
+      "priority": 3,
+      "blurb": "A gate in the northern city wall on the road to Amer, the old capital in the hills north of Jaipur.",
+      "review": true
+    },
+    {
+      "id": "gangapol",
+      "name": "Gangapol",
+      "nameHi": "गंगापोल",
+      "wiki": null,
+      "zone": "circle:-168.32,2220.41,12",
+      "height": 14,
+      "priority": 3,
+      "blurb": "A gate in the northern stretch of the city wall, one of the pink-washed gates of the walled city.",
+      "review": true
+    },
+    {
+      "id": "ajmeri-gate",
+      "name": "Ajmeri Gate",
+      "nameHi": "अजमेरी गेट",
+      "wiki": null,
+      "zone": "circle:-994.66,-557.3,12",
+      "height": 14,
+      "priority": 3,
+      "blurb": "A gate in the south-western city wall, named for the road to Ajmer. Today it opens onto the busy roads of the modern city beyond the wall.",
+      "review": true
+    },
+    {
+      "id": "new-gate-man-gate",
+      "name": "New Gate",
+      "nameHi": "न्यू गेट",
+      "wiki": null,
+      "zone": "circle:-594.36,-651.64,12",
+      "height": 14,
+      "priority": 3,
+      "blurb": "A later gate in the southern city wall, opened in the twentieth century to link the walled city with the new city growing to the south. Chaura Rasta runs north from it.",
+      "review": true
+    },
+    {
+      "id": "sanganeri-gate",
+      "name": "Sanganeri Gate",
+      "nameHi": "सांगानेरी गेट",
+      "wiki": null,
+      "zone": "circle:-194.76,-780.03,12",
+      "height": 14,
+      "priority": 3,
+      "blurb": "The gate at the south end of Johari Bazaar, in the southern city wall, named for the road to the town of Sanganer.",
+      "review": true
+    },
+    {
+      "id": "ghat-gate",
+      "name": "Ghat Gate",
+      "nameHi": "घाट गेट",
+      "wiki": null,
+      "zone": "circle:610.35,-990.28,12",
+      "height": 14,
+      "priority": 3,
+      "blurb": "A gate in the south-eastern corner of the city wall, where the road leaves the walled city towards the hills to the east.",
+      "review": true
     }
   ],
   "discover": {
