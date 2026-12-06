@@ -1,4 +1,5 @@
 import {
+  type Camera,
   Color,
   DepthTexture,
   Mesh,
@@ -26,6 +27,16 @@ export class PixelPass {
   /** Visible render-target size in texels (without the margin). */
   readonly size = new Vector2(1, 1);
   zoom = 3;
+  /**
+   * Drawn first into the low-res target, before the scene and with the same texel grid
+   * (painted mode: the painted city, src/paint/paintedLayer.ts). It must not write depth.
+   */
+  underlay: { scene: Scene; camera: Camera } | null = null;
+  /**
+   * Keep the visible texel size even (painted mode): texel edges then sit on whole screen px of
+   * the snapped centre, the same grid the painting was rendered on.
+   */
+  evenSize = false;
 
   private readonly quadScene = new Scene();
   private readonly quadCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -121,8 +132,12 @@ export class PixelPass {
   /** Fit the canvas to the viewport (CSS px) at the given integer zoom. */
   resize(cssWidth: number, cssHeight: number, dpr: number, zoom: number): void {
     this.zoom = Math.max(1, Math.round(zoom));
-    const w = Math.ceil((cssWidth * dpr) / this.zoom);
-    const h = Math.ceil((cssHeight * dpr) / this.zoom);
+    let w = Math.ceil((cssWidth * dpr) / this.zoom);
+    let h = Math.ceil((cssHeight * dpr) / this.zoom);
+    if (this.evenSize) {
+      w += w & 1;
+      h += h & 1;
+    }
     this.size.set(w, h);
     this.target.setSize(w + 2 * MARGIN, h + 2 * MARGIN);
 
@@ -163,7 +178,15 @@ export class PixelPass {
     this.material.uniforms.uOffset.value.set(offsetPx.x, offsetPx.y);
     this.material.uniforms.uNearFar.value.set(camera.near, camera.far);
     this.renderer.setRenderTarget(this.target);
-    this.renderer.render(scene, camera);
+    if (this.underlay) {
+      this.renderer.render(this.underlay.scene, this.underlay.camera); // clears, then draws the underlay
+      const auto = this.renderer.autoClear;
+      this.renderer.autoClear = false;
+      this.renderer.render(scene, camera);
+      this.renderer.autoClear = auto;
+    } else {
+      this.renderer.render(scene, camera);
+    }
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.quadScene, this.quadCam);
   }
