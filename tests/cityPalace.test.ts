@@ -1,5 +1,6 @@
 import { Matrix4, Vector3, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
+import curated from '../data/landmarks.curated.json';
 import landmarks from '../data/build/walled/landmarks.json';
 import { cityPalace, cityPalaceParts, convexCorners, edgesOf, PALACE, palaceToData, polyArea, rectsOf } from '../src/landmarks/cityPalace';
 import { buildLandmarks, type LandmarkPlacement } from '../src/landmarks/registry';
@@ -41,6 +42,42 @@ describe('City Palace layout', () => {
     const r = PALACE.diwanIKhas.rect;
     const c = palaceToData((r[0] + r[1]) / 2, (r[2] + r[3]) / 2);
     expect(Math.hypot(c[0] + 286, c[1] - 428)).toBeLessThan(2);
+  });
+
+  it('builds the Diwan-i-Aam on its OSM footprint (way/520999484), inside the curated plot', () => {
+    const r = PALACE.diwanIAam.rect;
+    // OSM corners, data metres: SW, SE, NE, NW in the palace grid.
+    const osm = [[-239.38, 393.46], [-211.07, 387.83], [-205.79, 411.88], [-233.83, 418.29]];
+    const corners = [palaceToData(r[0], r[2]), palaceToData(r[1], r[2]), palaceToData(r[1], r[3]), palaceToData(r[0], r[3])];
+    corners.forEach((c, i) => expect(Math.hypot(c[0] - osm[i][0], c[1] - osm[i][1])).toBeLessThan(1));
+    const plot = (curated.landmarks.find((l) => l.id === 'cityPalace')!.reserve as { poly: number[][] }).poly;
+    const inside = ([x, y]: number[]) => {
+      let c = false;
+      for (let i = 0, j = plot.length - 1; i < plot.length; j = i++) {
+        const [xi, yi] = plot[i];
+        const [xj, yj] = plot[j];
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+      }
+      return c;
+    };
+    const g = PALACE.diwanIAam.plinthGrow + PALACE.diwanIAam.steps.n * PALACE.diwanIAam.steps.tread;
+    for (const [u, v] of [[r[0], r[2] - g], [r[1], r[2] - g], [r[1], r[3] + g], [r[0], r[3] + g]]) expect(inside(palaceToData(u, v))).toBe(true);
+    // the part exists: instances inside the hall's footprint, up to its roof kiosks
+    const parts = cityPalaceParts();
+    const p = new Vector3();
+    let n = 0;
+    let top = 0;
+    for (const b of parts) {
+      for (const m of b.matrices) {
+        p.setFromMatrixPosition(m);
+        if (p.x > r[0] && p.x < r[1] && -p.z > r[2] && -p.z < r[3]) {
+          n++;
+          top = Math.max(top, p.y);
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(40);
+    expect(top).toBeGreaterThan(PALACE.diwanIAam.plinthH + PALACE.diwanIAam.h);
   });
 
   it('finds outside corners only, inset into the footprint', () => {
