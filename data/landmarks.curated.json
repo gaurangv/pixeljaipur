@@ -11,11 +11,11 @@
       "id": "cityPalace",
       "name": "City Palace",
       "place": "city-palace-jaipur",
-      "reserve": { "poly": [[-440, 290], [-280, 280], [-250, 300], [-236, 382], [-262, 455], [-285, 510], [-440, 510], [-445, 431], [-455, 390]] },
+      "reserve": { "poly": [[-440, 290], [-280, 280], [-250, 300], [-236, 382], [-210.5, 383.8], [-203.6, 414.9], [-235.3, 422], [-250.2, 422], [-262, 455], [-285, 510], [-440, 510], [-445, 431], [-455, 390]] },
       "anchor": [-345, 290],
       "facingDeg": -102.6,
       "closeRoads": true,
-      "notes": "Courtyard ring around Mubarak Mahal (OSM way/170191935), Diwan-i-Khas (way/455721904), Chandra Mahal (way/521002319). Gardens to the north stay as they are."
+      "notes": "Courtyard ring around Mubarak Mahal (OSM way/170191935), Diwan-i-Khas (way/455721904), Chandra Mahal (way/521002319), Diwan-i-Aam (way/520999484, the bump on the east edge). Gardens to the north stay as they are."
     },
     {
       "id": "jantarMantar",
