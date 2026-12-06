@@ -1,5 +1,5 @@
 {
-  "_comment": "Hand-built landmarks (Phase 3 step 2). scripts/build_slice.py reserves each plot: OSM buildings mostly inside it are dropped (the rest clipped), Overture and generated lots stay out, and lanes/walks avoid it. It writes the placements to data/build/<slice>/landmarks.json for src/landmarks/registry.ts. reserve: 'auto' (Hawa Mahal: snapped to the street in hawa_mahal()) | {poly: [[x,y],...]} (local metres) | {rect: [cx, cy, w, d, angleDeg]} (w along the rotated x axis) | {osm: 'way/<id>', pad: m} (a building footprint from the OSM step) | {walls: true, buffer: m, gate: [across_pad, along_half], gates: {<gate id>: {at: [x,y], passage: m, arches: n}}} (OSM barrier=city_wall lines + the gates in data/boundary/<slice>.geojson anchors; `gates` overrides a snapped gate). anchor defaults to the plot centroid. facingDeg: direction the front looks, degrees CCW from east (the city grid is rotated about -12 deg, so 'south' along the grid is about -102). closeRoads: lanes on minor roads inside the plot are closed too (otherwise only buildings are kept out and every road stays open). place: id in data/places.curated.json whose card zone becomes the plot.",
+  "_comment": "Hand-built landmarks (Phase 3 step 2). scripts/build_slice.py reserves each plot: OSM buildings mostly inside it are dropped (the rest clipped), Overture and generated lots stay out, and lanes/walks avoid it. It writes the placements to data/build/<slice>/landmarks.json for src/landmarks/registry.ts. reserve: 'auto' (Hawa Mahal: snapped to the street in hawa_mahal()) | {poly: [[x,y],...]} (local metres) | {rect: [cx, cy, w, d, angleDeg]} (w along the rotated x axis) | {osm: 'way/<id>', pad: m} (a building footprint from the OSM step) | {walls: true, buffer: m, gate: [across_pad, along_half], gates: {<gate id>: {at: [x,y], passage: m, arches: n}}, lines: [{id, pts: [[x,y],...], approx: true}]} (OSM barrier=city_wall lines + the gates in data/boundary/<slice>.geojson anchors; `gates` overrides a snapped gate; `lines` adds wall stretches OSM doesn't map yet, local metres, from scripts/trace_wall.py). anchor defaults to the plot centroid. facingDeg: direction the front looks, degrees CCW from east (the city grid is rotated about -12 deg, so 'south' along the grid is about -102). closeRoads: lanes on minor roads inside the plot are closed too (otherwise only buildings are kept out and every road stays open). place: id in data/places.curated.json whose card zone becomes the plot.",
   "landmarks": [
     {
       "id": "hawaMahal",
@@ -66,9 +66,16 @@
           "ajmeri-gate": { "at": [-994.66, -557.3], "passage": 20, "arches": 2 },
           "new-gate-man-gate": { "at": [-594.36, -651.64], "passage": 20, "arches": 2 },
           "ghat-gate": { "passage": 18.5 }
-        }
+        },
+        "lines": [
+          {"id": "curated/south-ajmeri-newgate", "pts": [[-994.66, -557.3], [-933.52, -575.53], [-716.0, -627.75], [-663.42, -640.1], [-594.36, -651.64]], "approx": true},
+          {"id": "curated/south-newgate-sanganeri", "pts": [[-594.36, -651.64], [-342.24, -711.63], [-212.59, -746.37]], "approx": true},
+          {"id": "curated/south-sanganeri-ghat", "pts": [[-166.95, -804.98], [-106.44, -806.41], [-63.76, -812.15], [107.62, -860.8], [135.27, -865.06], [382.43, -930.08], [506.0, -965.05], [610.35, -990.28]], "approx": true},
+          {"id": "curated/east-ghat-surajpol", "pts": [[610.35, -990.28], [680.0, -1012.0], [745.08, -1037.37], [1558.73, -992.51], [1662.0, -782.46], [1734.68, -470.24], [1807.09, -368.8]], "approx": true},
+          {"id": "curated/east-surajpol-zorawar", "pts": [[1807.09, -368.8], [1791.0, -200.0], [1359.85, 695.69], [744.61, 1332.62], [647.04, 1357.33]], "approx": true}
+        ]
       },
-      "notes": "Wall lines from OSM barrier=city_wall (partly mapped); gates from the boundary anchors, snapped to an OSM city_gate within 80 m and then to the road through them. Gate plots never cover the road itself."
+      "notes": "Wall lines from OSM barrier=city_wall (partly mapped), plus the curated `lines` (approximate, traced along OSM roads by scripts/trace_wall.py, see docs/decisions/p3-wall-trace.md); gates from the boundary anchors, snapped to an OSM city_gate within 80 m and then to the road through them. Gate plots never cover the road itself."
     }
   ]
 }
