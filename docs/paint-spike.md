@@ -66,3 +66,13 @@ FLUX.2 only. The same comparison page now has a "seams" tab, an in-app-size view
 - **Gates:** no labels or info cards yet.
 - **Diwan-i-Aam:** still a generic building.
 - **Minimap:** a stray view box at level -4.
+
+## Tiling pipeline (2026-12-05)
+- **Style picked: crisp illustration** (`illustration` preset), on FLUX.2 edit with one seed (4404) for every tile.
+- **Grid** (`scripts/paint/grid.ts`): rot 0, 1024 px tiles at 0.165 m/px, 768 px apart (256 px overlap), laid out in screen space with whole-texel centres. Tiles kept where they touch the wall ring from `data/build/walled/index.json` padded by 60 m (+50 m height at the top). **368 tiles**, mosaic 21760 × 13312 px, ~$8.83. Tests: `tests/paintGrid.test.ts`.
+- **Commands** (all output git-ignored under `data/paint/city/`):
+  - `npx tsx scripts/paint/export_controls.ts --grid city [--pilot|--tiles ..] --gpu`: colour-noshadow + edges per tile, resumable. All 368 exported; GPU renders stitch with seam 0.0.
+  - `npx tsx scripts/paint/paint.ts --grid city [--pilot|--tiles ..] [--limit N] [--redo ids] [--seed-override id=seed] [--yes]`: dry run unless `--yes`; running total in `spend.json`.
+  - `npx tsx scripts/paint/pyramid.ts [--source illustration|controls] [--pilot|--tiles ..]`: feathered 512 px WebP cells, levels halving from 0.165 m/px, `pyramid/manifest.json`, `seams.json` (worst first), `fidelity.json` (F1 < 0.55 flagged), `mosaic.png` for small selections.
+- **Pilot** (3×3 around Badi Chaupar, r7..9 c11..13, $0.22): geometry kept (mean F1 0.62), no hard seams, but tone 18.5 vs ~12 in the spike. Two colour mistakes: r8c12 paints the cream palace wing pink; r8c13/r9c13 bleach a pink block white. Low F1 on r7c12/r7c13 is added palace facade detail, not misplacement. Review page: https://claude.ai/artifact/PdWokwv51NbQjexJoQsriq
+- **Next:** repaint r8c12, r8c13, r9c13 with new seeds and a "keep colours, even exposure" prompt line (~$0.07), then the remaining 359 tiles (~$8.62) in batches. Raw paintings are the paid asset: back up `data/paint/city/` outside the repo.
