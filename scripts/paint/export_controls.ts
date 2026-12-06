@@ -6,23 +6,49 @@
  *   <id>-depth.png            depth, near = bright, normalised over the patch (ControlNet style)
  *   <id>-edges.png            black lines on white where depth jumps (silhouettes)
  * Output: data/paint/spike/controls/ (git-ignored). Usage: npx tsx scripts/paint/export_controls.ts [patch-id ...]
+ *
+ * City grid mode (painted city, scripts/paint/grid.ts): only <tile>-colour-noshadow.png and
+ * <tile>-edges.png per tile, into data/paint/city/controls/. Tiles already on disk are skipped.
+ *   npx tsx scripts/paint/export_controls.ts --grid city [--pilot | --tiles r7c11,r7c12] [--gpu]
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
-import { ALL_PATCHES, PATCHES, SIZE, MPP } from './patches';
+import { ALL_PATCHES, PATCHES, SIZE, MPP as SPIKE_MPP } from './patches';
+import { cityGrid, MPP as CITY_MPP, pilotTiles, SIZE as CITY_SIZE } from './grid';
 
-const outDir = resolve('data/paint/spike/controls');
+const argv = process.argv.slice(2);
+const flag = (n: string) => argv.includes(`--${n}`);
+const opt = (n: string) => {
+  const i = argv.indexOf(`--${n}`);
+  return i >= 0 ? argv[i + 1] : undefined;
+};
+const city = opt('grid') === 'city';
+if (city && CITY_SIZE !== SIZE) throw new Error('city grid and spike patches must share SIZE');
+const MPP = city ? CITY_MPP : SPIKE_MPP;
+const outDir = resolve(city ? 'data/paint/city/controls' : 'data/paint/spike/controls');
 mkdirSync(outDir, { recursive: true });
-const only = process.argv.slice(2);
-const patches = only.length ? ALL_PATCHES.filter((p) => only.includes(p.id)) : PATCHES;
+const only = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && ['--grid', '--tiles'].includes(argv[i - 1])));
+const tileIds = opt('tiles')?.split(',');
+const patches = city
+  ? (flag('pilot') ? pilotTiles() : cityGrid().tiles)
+      .filter((t) => !tileIds || tileIds.includes(t.id))
+      .filter((t) => !existsSync(resolve(outDir, `${t.id}-edges.png`)))
+      .map((t) => ({ id: t.id, x: t.x, y: t.y, label: `row ${t.row} col ${t.col}` }))
+  : only.length
+    ? ALL_PATCHES.filter((p) => only.includes(p.id))
+    : PATCHES;
+if (city) console.log(`${patches.length} city tiles to export at ${MPP} m/px`);
 
 const server = await createServer({ server: { port: 5180, strictPort: false }, logLevel: 'error' });
 await server.listen();
 const base = server.resolvedUrls?.local[0] ?? 'http://localhost:5180/';
 // Same software GL as scripts/shots.ts, so control images are deterministic.
-const launchArgs = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+// --gpu: real GPU (much faster; same pixels in practice, but not guaranteed bit-identical).
+const launchArgs = flag('gpu')
+  ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11']
+  : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const browser = await chromium.launch({ channel: 'chrome', args: launchArgs }).catch(() => chromium.launch({ args: launchArgs }));
 const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE }, deviceScaleFactor: 1 });
 page.on('console', (m) => m.type() === 'error' && console.error('[page]', m.text()));
@@ -60,12 +86,17 @@ const depthPng = () =>
   });
 
 try {
-  for (const p of patches) {
-    for (const [suffix, extra] of [['colour', ''], ['colour-noshadow', '&shadows=0']] as const) {
+  const t0 = Date.now();
+  for (const [n, p] of patches.entries()) {
+    const kinds = city ? ([['colour-noshadow', '&shadows=0']] as const) : ([['colour', ''], ['colour-noshadow', '&shadows=0']] as const);
+    for (const [suffix, extra] of kinds) {
       await page.goto(`${base}?shot=1&paint=1&mpp=${MPP}&zoom=1&rot=0&x=${p.x}&y=${p.y}${extra}`);
       await page.waitForFunction(() => window.__pjReady === true, null, { timeout: 60_000 });
       await page.screenshot({ path: resolve(outDir, `${p.id}-${suffix}.png`) });
-      if (suffix === 'colour') {
+      if (city) {
+        await page.evaluate(() => window.__pjPaint!.view(2));
+        await page.screenshot({ path: resolve(outDir, `${p.id}-edges.png`) });
+      } else if (suffix === 'colour') {
         await page.evaluate(() => window.__pjPaint!.view(1));
         const url = await depthPng();
         writeFileSync(resolve(outDir, `${p.id}-depth.png`), Buffer.from(url.split(',')[1], 'base64'));
@@ -73,7 +104,8 @@ try {
         await page.screenshot({ path: resolve(outDir, `${p.id}-edges.png`) });
       }
     }
-    console.log('controls', p.id, `(${p.x}, ${p.y})`, p.label);
+    const eta = city ? `  ${n + 1}/${patches.length}, ~${Math.round(((Date.now() - t0) / (n + 1)) * (patches.length - n - 1) / 60000)} min left` : '';
+    console.log('controls', p.id, `(${p.x}, ${p.y})`, p.label + eta);
   }
 } finally {
   await browser.close();

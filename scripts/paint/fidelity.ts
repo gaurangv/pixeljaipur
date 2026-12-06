@@ -7,7 +7,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { ALL_PATCHES, SIZE } from './patches';
 
 const root = resolve('data/paint/spike');
@@ -16,7 +16,7 @@ const uri = (path: string) => `data:image/png;base64,${readFileSync(path).toStri
 
 /** Every painted PNG: <style>/<model>/<patch>.png */
 const painted: { style: string; model: string; patch: string; path: string }[] = [];
-for (const style of readdirSync(root)) {
+for (const style of existsSync(root) ? readdirSync(root) : []) {
   const sd = resolve(root, style);
   if (style === 'controls' || style === 'compare' || !statSync(sd).isDirectory()) continue;
   for (const model of readdirSync(sd)) {
@@ -32,11 +32,8 @@ const baseline = ALL_PATCHES.filter((p) => existsSync(ctrl(p.id, 'colour-noshado
   path: ctrl(p.id, 'colour-noshadow'),
 }));
 
-const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
-const page = await browser.newPage();
-await page.evaluate('window.__name = (f) => f'); // tsx keepNames helper used inside evaluate()
-
-async function score(imgPath: string, edgesPath: string) {
+/** Edge P/R/F1 of one image against a control's depth-jump edges (both SIZE x SIZE PNGs). */
+export async function scoreEdges(page: Page, imgPath: string, edgesPath: string) {
   return page.evaluate(
     async ({ img, edges, size }) => {
       const load = (src: string) =>
@@ -102,12 +99,17 @@ async function score(imgPath: string, edgesPath: string) {
   );
 }
 
+const isMain = !!process.argv[1] && resolve(process.argv[1]) === resolve('scripts/paint/fidelity.ts');
+if (isMain) {
+const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
+const page = await browser.newPage();
+await page.evaluate('window.__name = (f) => f'); // tsx keepNames helper used inside evaluate()
 const results = [];
 try {
   for (const r of [...baseline, ...painted]) {
     const edges = ctrl(r.patch, 'edges');
     if (!existsSync(edges)) continue;
-    const s = await score(r.path, edges);
+    const s = await scoreEdges(page, r.path, edges);
     results.push({ style: r.style, model: r.model, patch: r.patch, file: relative(root, r.path).replace(/\\/g, '/'), ...s });
     console.log(`${r.style.padEnd(12)} ${r.model.padEnd(11)} ${r.patch.padEnd(7)} P ${s.precision.toFixed(2)}  R ${s.recall.toFixed(2)}  F1 ${s.f1.toFixed(2)}`);
   }
@@ -115,3 +117,4 @@ try {
   await browser.close();
 }
 writeFileSync(resolve(root, 'fidelity.json'), JSON.stringify(results, null, 2));
+}

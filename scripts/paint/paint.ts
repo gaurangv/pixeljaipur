@@ -3,10 +3,18 @@
  * Usage: npx tsx scripts/paint/paint.ts [--models flux2,kontext] [--styles gouache] [--patches hawa] [--yes]
  * Without --yes it only prints the job list and estimated cost (no network). Results are cached at
  * data/paint/spike/<style>/<model-slug>/<patch>.png (+ .json with prompt, seed, timing, cost).
+ *
+ * City grid mode (painted city): crisp illustration on FLUX.2 edit, one seed for every tile.
+ *   npx tsx scripts/paint/paint.ts --grid city [--pilot | --tiles r7c11,..] [--limit N]
+ *        [--seed-override r3c7=42,..] [--redo r3c7,..] [--yes]
+ * Controls come from data/paint/city/controls/ (export_controls.ts --grid city); paintings go to
+ * data/paint/city/illustration/<tile>.png (+ .json). --redo repaints cached tiles (overwrites them).
+ * Spend is added up in data/paint/city/spend.json.
  */
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { ALL_PATCHES } from './patches';
+import { cityGrid, pilotTiles } from './grid';
 import { MODELS, SEEDS, STYLES } from './styles';
 import { download, FalError, imageRef, run, type ImageMode } from './fal';
 
@@ -18,17 +26,60 @@ const opt = (name: string) => {
 const pick = <T extends { id: string; slug?: string }>(all: T[], names?: string[]) =>
   names ? all.filter((x) => names.includes(x.id) || (x.slug && names.includes(x.slug))) : all;
 
-const models = pick(MODELS, opt('models'));
-const styles = pick(STYLES, opt('styles'));
-const patches = pick(ALL_PATCHES, opt('patches'));
 const go = args.includes('--yes');
+const city = opt('grid')?.[0] === 'city';
 
-const root = resolve('data/paint/spike');
-const jobs = styles.flatMap((s) =>
-  models.flatMap((m) =>
-    patches.map((p) => ({ s, m, p, out: resolve(root, s.id, m.slug, `${p.id}.png`) })),
-  ),
-);
+/** The painted city's fixed style, model and seed (the seam test's shared seed). */
+const CITY_STYLE = 'illustration';
+const CITY_MODEL = 'flux2';
+const CITY_SEED = 4404;
+
+const root = resolve(city ? 'data/paint/city' : 'data/paint/spike');
+interface Job {
+  s: (typeof STYLES)[number];
+  m: (typeof MODELS)[number];
+  p: { id: string };
+  out: string;
+  control: string;
+  seed: number;
+}
+let jobs: Job[];
+if (city) {
+  const s = STYLES.find((x) => x.id === CITY_STYLE)!;
+  const m = MODELS.find((x) => x.slug === CITY_MODEL)!;
+  const ids = opt('tiles');
+  const overrides = Object.fromEntries((opt('seed-override') ?? []).map((kv) => kv.split('=')).map(([k, v]) => [k, +v]));
+  const tiles = (args.includes('--pilot') ? pilotTiles() : cityGrid().tiles).filter((t) => !ids || ids.includes(t.id));
+  jobs = tiles.map((t) => ({
+    s,
+    m,
+    p: t,
+    out: resolve(root, CITY_STYLE, `${t.id}.png`),
+    control: resolve(root, 'controls', `${t.id}-colour-noshadow.png`),
+    seed: overrides[t.id] ?? CITY_SEED,
+  }));
+  const noControl = jobs.filter((j) => !existsSync(j.control));
+  if (noControl.length) {
+    console.error(`${noControl.length} tiles have no control yet (${noControl.slice(0, 6).map((j) => j.p.id).join(' ')} ...): run export_controls.ts --grid city first`);
+    process.exit(1);
+  }
+} else {
+  const models = pick(MODELS, opt('models'));
+  const styles = pick(STYLES, opt('styles'));
+  const patches = pick(ALL_PATCHES, opt('patches'));
+  jobs = styles.flatMap((s) =>
+    models.flatMap((m) =>
+      patches.map((p) => ({
+        s,
+        m,
+        p,
+        out: resolve(root, s.id, m.slug, `${p.id}.png`),
+        control: resolve(root, 'controls', `${p.id}-${m.control}.png`),
+        seed: SEEDS[p.id] ?? 1,
+      })),
+    ),
+  );
+}
 // Style-anchor models: the anchor tile itself is the reference model's painting (copied, free).
 for (const j of jobs)
   if (j.m.refFrom && j.p.id === j.m.refFrom.patch && !existsSync(j.out)) {
@@ -38,10 +89,14 @@ for (const j of jobs)
       copyFileSync(src, j.out);
     }
   }
-const todo = jobs.filter((j) => !existsSync(j.out));
+const redo = new Set(city ? (opt('redo') ?? []) : []);
+let todo = jobs.filter((j) => !existsSync(j.out) || redo.has(j.p.id));
+const limit = Number(opt('limit')?.[0] ?? 0);
+if (limit > 0) todo = todo.slice(0, limit);
 const est = todo.reduce((a, j) => a + j.m.cost, 0);
 console.log(`${jobs.length} jobs, ${jobs.length - todo.length} cached, ${todo.length} to run, est. $${est.toFixed(2)}`);
-for (const j of todo) console.log(`  ${j.s.id} / ${j.m.slug} / ${j.p.id}  ($${j.m.cost})`);
+for (const j of todo.slice(0, 30)) console.log(`  ${j.s.id} / ${j.m.slug} / ${j.p.id}  seed ${j.seed}  ($${j.m.cost})`);
+if (todo.length > 30) console.log(`  ... and ${todo.length - 30} more`);
 if (!go || !todo.length) {
   if (todo.length) console.log('dry run: add --yes to spend');
   process.exit(0);
@@ -52,8 +107,7 @@ let spent = 0;
 let failed = 0;
 
 async function one(j: (typeof todo)[number]) {
-  const control = resolve(root, 'controls', `${j.p.id}-${j.m.control}.png`);
-  const seed = SEEDS[j.p.id] ?? 1;
+  const { control, seed } = j;
   const t0 = Date.now();
   let ref: string | undefined;
   if (j.m.refFrom) {
@@ -79,6 +133,11 @@ async function one(j: (typeof todo)[number]) {
   writeFileSync(j.out, await download(url));
   const ms = Date.now() - t0;
   spent += j.m.cost;
+  if (city) {
+    const sp = resolve(root, 'spend.json');
+    const tot = existsSync(sp) ? JSON.parse(readFileSync(sp, 'utf8')) : { usd: 0, images: 0 };
+    writeFileSync(sp, JSON.stringify({ usd: +(tot.usd + j.m.cost).toFixed(3), images: tot.images + 1, updated: new Date().toISOString() }, null, 2));
+  }
   writeFileSync(
     j.out.replace(/\.png$/, '.json'),
     JSON.stringify(
