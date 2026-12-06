@@ -18,6 +18,7 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { ALL_PATCHES, PATCHES, SIZE, MPP as SPIKE_MPP } from './patches';
 import { cityGrid, MPP as CITY_MPP, pilotTiles, SIZE as CITY_SIZE } from './grid';
+import { writeCoverage } from './coverage';
 
 const argv = process.argv.slice(2);
 const flag = (n: string) => argv.includes(`--${n}`);
@@ -108,15 +109,18 @@ try {
           g.drawImage(src, 0, 0);
           const img = g.getImageData(0, 0, c.width, c.height);
           const px = img.data;
+          let scene = 0;
           for (let i = 0; i < px.length; i += 4) {
             const empty = px[i] === 255 && px[i + 1] === 255 && px[i + 2] === 255;
+            if (!empty) scene++;
             px[i] = px[i + 1] = px[i + 2] = empty ? 0 : 255;
             px[i + 3] = 255;
           }
           g.putImageData(img, 0, 0);
-          return c.toDataURL('image/png');
+          return { url: c.toDataURL('image/png'), coverage: scene / (px.length / 4) };
         });
-        writeFileSync(resolve(outDir, `${p.id}-mask.png`), Buffer.from(mask.split(',')[1], 'base64'));
+        writeFileSync(resolve(outDir, `${p.id}-mask.png`), Buffer.from(mask.url.split(',')[1], 'base64'));
+        writeCoverage({ [p.id]: +mask.coverage.toFixed(4) }); // coverage.ts: low-coverage tiles aren't painted
         await page.evaluate(() => window.__pjPaint!.view(2));
         await page.screenshot({ path: resolve(outDir, `${p.id}-edges.png`) });
       } else if (suffix === 'colour') {

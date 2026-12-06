@@ -23,6 +23,7 @@ import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { cityGrid, pilotTiles, toGround, type GridTile } from './grid';
 import { scoreEdges } from './fidelity';
+import { paintable, readCoverage } from './coverage';
 
 const CELL = 512;
 const FLAG_F1 = 0.55;
@@ -44,8 +45,11 @@ const grid = cityGrid();
 const { size: SIZE, step: STEP, overlap: OVERLAP, mpp: MPP } = grid;
 const ids = opt('tiles')?.split(',');
 const wanted = argv.includes('--pilot') ? pilotTiles() : grid.tiles.filter((t) => !ids || ids.includes(t.id));
-const tiles = wanted.filter((t) => existsSync(tilePath(t.id)));
-const missing = wanted.filter((t) => !existsSync(tilePath(t.id))).map((t) => t.id);
+// Low-coverage tiles (coverage.ts) are left out even if a painting exists; the controls source keeps all.
+const cov = readCoverage();
+const used = source === 'controls' ? wanted : wanted.filter((t) => paintable(t.id, cov));
+const tiles = used.filter((t) => existsSync(tilePath(t.id)));
+const missing = used.filter((t) => !existsSync(tilePath(t.id))).map((t) => t.id);
 if (!tiles.length) {
   console.error(`no ${source} tiles found in ${srcDir}`);
   process.exit(1);

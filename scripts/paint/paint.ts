@@ -15,6 +15,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, resolve } from 'node:path';
 import { ALL_PATCHES } from './patches';
 import { cityGrid, pilotTiles } from './grid';
+import { MIN_COVERAGE, paintable, readCoverage } from './coverage';
 import { MODELS, SEEDS, STYLES } from './styles';
 import { download, FalError, imageRef, run, type ImageMode } from './fal';
 
@@ -56,7 +57,10 @@ if (city) {
   const m = MODELS.find((x) => x.slug === CITY_MODEL)!;
   const ids = opt('tiles');
   const overrides = Object.fromEntries((opt('seed-override') ?? []).map((kv) => kv.split('=')).map(([k, v]) => [k, +v]));
-  const tiles = (args.includes('--pilot') ? pilotTiles() : cityGrid().tiles).filter((t) => !ids || ids.includes(t.id));
+  const cov = readCoverage();
+  const all = (args.includes('--pilot') ? pilotTiles() : cityGrid().tiles).filter((t) => !ids || ids.includes(t.id));
+  const tiles = all.filter((t) => paintable(t.id, cov));
+  if (tiles.length < all.length) console.log(`${all.length - tiles.length} tiles skipped: under ${MIN_COVERAGE * 100}% city (coverage.ts)`);
   jobs = tiles.map((t) => ({
     s,
     m,
