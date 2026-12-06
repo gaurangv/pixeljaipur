@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import zoneFile from '../data/sound_zones.json';
@@ -139,6 +140,18 @@ describe('manifest', () => {
     for (const r of RECORDINGS) {
       expect(r.query.length).toBeGreaterThan(3);
       expect(r.licence.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('points only at files that exist, with provenance and a matching loop flag', () => {
+    const gen = JSON.parse(readFileSync('public/assets/audio/generated.json', 'utf8')) as Record<string, { loop: boolean }>;
+    for (const r of RECORDINGS) {
+      if (!r.files) continue;
+      if (r.loop) expect(r.files.length).toBe(1);
+      for (const f of r.files) {
+        expect(existsSync(`public/${f}`), f).toBe(true);
+        if (r.licence.includes('ElevenLabs-commercial')) expect(gen[f.split('/').pop()!]?.loop, f).toBe(r.loop);
+      }
     }
   });
 });
