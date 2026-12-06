@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import landmarks from '../data/build/walled/landmarks.json';
+import curated from '../data/landmarks.curated.json';
 import lanesFile from '../data/build/walled/lanes.json';
 import { GATE, gateLayout, type GateSpec } from '../src/landmarks/gates';
 import { unitArch, unitBox, unitCylinder, unitFinial, unitHemisphere } from '../src/landmarks/shapes';
@@ -112,5 +113,66 @@ describe('city walls', () => {
     expect(Math.min(...ys)).toBeGreaterThan(0);
     const gate = gateLayout(placement.data.gates[0] as GateSpec);
     expect(gate.bodyH).toBeGreaterThan(6);
+  });
+});
+
+describe('curated wall lines (stretches OSM does not map yet)', () => {
+  type P2 = [number, number];
+  const reserve = curated.landmarks.find((l) => l.id === 'walls')!.reserve as { lines?: { id: string; pts: P2[]; approx?: boolean }[] };
+  const lines = reserve.lines ?? [];
+  const gates = placement.data.gates as GateSpec[];
+  const osmVerts = placement.data.lines.filter((l) => l.id.startsWith('way/')).flatMap((l) => l.pts as P2[]);
+  const near = (a: P2, b: P2, d = 0.5) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= d;
+  const gateAt = (p: P2) => gates.find((g) => near(g.at as P2, p));
+
+  it('are present, approximate and long enough', () => {
+    expect(lines.length).toBeGreaterThanOrEqual(5);
+    let km = 0;
+    for (const l of lines) {
+      expect(l.id.startsWith('curated/'), l.id).toBe(true);
+      expect(l.approx, l.id).toBe(true);
+      expect(l.pts.length, l.id).toBeGreaterThanOrEqual(2);
+      for (let i = 0; i + 1 < l.pts.length; i++) km += Math.hypot(l.pts[i + 1][0] - l.pts[i][0], l.pts[i + 1][1] - l.pts[i][1]) / 1000;
+    }
+    expect(km).toBeGreaterThan(5);
+  });
+
+  it('start and end at a gate centre or on a mapped OSM wall stub', () => {
+    for (const l of lines) {
+      for (const p of [l.pts[0], l.pts[l.pts.length - 1]]) {
+        expect(!!gateAt(p) || osmVerts.some((q) => near(p, q)), `${l.id} end ${p}`).toBe(true);
+      }
+    }
+  });
+
+  it('run through the south and east gates, along the wall of each', () => {
+    const ends = new Map<string, number>();
+    for (const l of lines) {
+      for (const [p, q] of [[l.pts[0], l.pts[1]], [l.pts[l.pts.length - 1], l.pts[l.pts.length - 2]]] as [P2, P2][]) {
+        const g = gateAt(p);
+        if (!g) continue;
+        ends.set(g.id, (ends.get(g.id) ?? 0) + 1);
+        // The first segment leaves the gate roughly across its road (along the wall), not along it.
+        const f = (g.facingDeg * Math.PI) / 180;
+        const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        const along = Math.abs(((q[0] - p[0]) * Math.cos(f) + (q[1] - p[1]) * Math.sin(f)) / d);
+        expect(along, `${l.id} at ${g.id}`).toBeLessThan(Math.SQRT1_2);
+      }
+    }
+    // Through-gates are met from both sides, the end gates once.
+    expect(Object.fromEntries(ends)).toEqual({
+      'ajmeri-gate': 1, 'new-gate-man-gate': 2, 'ghat-gate': 2, 'suraj-pol': 2, 'zorawar-singh-gate': 1,
+    });
+  });
+
+  it('reach the wing walls of each gate once cut (no gap)', () => {
+    const L = layoutWalls({ data: { lines: [...placement.data.lines.filter((l) => l.id.startsWith('way/')), ...lines], gates } });
+    const lineSegs = L.segs.slice(0, L.segs.length - L.wings);
+    for (const g of L.gates.filter((x) => ['ajmeri-gate', 'new-gate-man-gate', 'ghat-gate', 'suraj-pol', 'zorawar-singh-gate'].includes(x.id))) {
+      const z = gateZone(g);
+      // Some wall segment ends on the gate plot's edge, where the gate's wing wall ends.
+      const touching = lineSegs.some((s) => [s.a, s.b].some((p) => Math.hypot(p[0] - g.at[0], p[1] - g.at[1]) <= Math.hypot(z.along, z.across) + 0.5));
+      expect(touching, g.id).toBe(true);
+    }
   });
 });
