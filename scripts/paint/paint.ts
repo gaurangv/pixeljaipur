@@ -33,6 +33,12 @@ const city = opt('grid')?.[0] === 'city';
 const CITY_STYLE = 'illustration';
 const CITY_MODEL = 'flux2';
 const CITY_SEED = 4404;
+/**
+ * Pilot fix: r8c12 turned a cream wing pink and r8c13/r9c13 bleached pink houses white, so the
+ * city run asks explicitly to keep each building's colour and an even exposure.
+ */
+const CITY_PROMPT_SUFFIX =
+  ' Keep every building exactly the colour it has in the input: white and cream buildings stay white and cream, pink buildings stay pink. Even exposure across the whole image, no haze, no glow, no bright or faded patches.';
 
 const root = resolve(city ? 'data/paint/city' : 'data/paint/spike');
 interface Job {
@@ -45,7 +51,8 @@ interface Job {
 }
 let jobs: Job[];
 if (city) {
-  const s = STYLES.find((x) => x.id === CITY_STYLE)!;
+  const base = STYLES.find((x) => x.id === CITY_STYLE)!;
+  const s = { ...base, prompt: `${base.prompt}${CITY_PROMPT_SUFFIX}` };
   const m = MODELS.find((x) => x.slug === CITY_MODEL)!;
   const ids = opt('tiles');
   const overrides = Object.fromEntries((opt('seed-override') ?? []).map((kv) => kv.split('=')).map(([k, v]) => [k, +v]));
