@@ -9,7 +9,8 @@
  *
  * City grid mode (painted city, scripts/paint/grid.ts): only <tile>-colour-noshadow.png and
  * <tile>-edges.png per tile, into data/paint/city/controls/. Tiles already on disk are skipped.
- *   npx tsx scripts/paint/export_controls.ts --grid city [--pilot | --tiles r7c11,r7c12] [--gpu]
+ *   npx tsx scripts/paint/export_controls.ts --grid city [--pilot | --tiles r7c11,r7c12] [--gpu] [--force]
+ * --force re-renders tiles that already exist (after the city data changes).
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -34,7 +35,7 @@ const tileIds = opt('tiles')?.split(',');
 const patches = city
   ? (flag('pilot') ? pilotTiles() : cityGrid().tiles)
       .filter((t) => !tileIds || tileIds.includes(t.id))
-      .filter((t) => !existsSync(resolve(outDir, `${t.id}-edges.png`)))
+      .filter((t) => flag('force') || !existsSync(resolve(outDir, `${t.id}-edges.png`)))
       .map((t) => ({ id: t.id, x: t.x, y: t.y, label: `row ${t.row} col ${t.col}` }))
   : only.length
     ? ALL_PATCHES.filter((p) => only.includes(p.id))
