@@ -689,6 +689,7 @@ async function start() {
     },
     setBackdrop: (top, bottom) => pixel.setBackdrop(top, bottom),
     setPaintTint: painted ? (hex) => painted.setTint(hex) : undefined,
+    paint: painted?.uniforms,
     overlay,
     params,
     seed,
