@@ -1,7 +1,7 @@
 import type { HemisphereLight } from 'three';
 import { worldTime, type WorldTime } from '../core/clock';
 import type { System, WorldContext } from '../core/systems';
-import { palette } from '../render/palette';
+import { palette, type PaletteKey } from '../render/palette';
 import { TimeControl } from '../ui/timeControl';
 import { buildCityLights, type CityLights } from './cityLights';
 import { findSkyLight, sunDirection, SUN_DISTANCE } from './light';
@@ -12,6 +12,9 @@ import {
   keyLight,
   keyScale,
   presetWeights,
+  PRESET_KEYS,
+  PRESETS,
+  type PresetKey,
   stepStart,
   sunPosition,
   SunStepper,
@@ -23,6 +26,9 @@ import {
  * blends the noon / golden / dusk / night presets by sun altitude every frame, and switches
  * the city lights on one by one at dusk (off at dawn).
  */
+
+/** Painted mode (?painted=1): grade multiplied onto the daylight painting, per preset. */
+const PAINT_TINT: Record<PresetKey, PaletteKey> = { noon: 'paintTintNoon', golden: 'paintTintGolden', dusk: 'paintTintDusk', night: 'paintTintNight' };
 
 /** Seconds a single light takes to fade on or off. */
 const FADE_SEC = 0.45;
@@ -89,6 +95,8 @@ export function createDayCycle(): System {
       bgTop = blendHex(w, (p) => p.bgTop);
       bgBottom = blendHex(w, (p) => p.bgBottom);
       ctx.setBackdrop(bgTop, bgBottom);
+      // Painted mode: the painting is daylight; grade it per preset.
+      ctx.setPaintTint?.(blendHex(w, (p) => PAINT_TINT[PRESET_KEYS.find((k) => PRESETS[k] === p)!]));
 
       // 3. City lights, staggered by per-light thresholds; fade unless frozen.
       lastAlt = alt;

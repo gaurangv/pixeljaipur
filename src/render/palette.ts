@@ -199,6 +199,15 @@ export const palette = {
 
   // --- end Temples (p3-temples) ---
 
+  // --- Paint (paint-runtime): painted-mode colours below this line only ---
+  paintShadow: 0xa69eb4, // live sun shadow multiplied onto the painting (soft cool grey, ~0.65)
+  // Day-cycle grade multiplied onto the (daylight) painting, per sun preset
+  paintTintNoon: 0xffffff,
+  paintTintGolden: 0xfff0e2,
+  paintTintDusk: 0xb4a6d0,
+  paintTintNight: 0x56609c,
+  // --- end Paint (paint-runtime) ---
+
   // Lines
   outline: 0x3a2622, // 1 px depth-edge outline (warm dark brown, never pure black)
 

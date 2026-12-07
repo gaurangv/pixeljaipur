@@ -1,4 +1,5 @@
 import {
+  type Camera,
   Color,
   DepthTexture,
   Mesh,
@@ -26,6 +27,16 @@ export class PixelPass {
   /** Visible render-target size in texels (without the margin). */
   readonly size = new Vector2(1, 1);
   zoom = 3;
+  /**
+   * Drawn first into the low-res target, before the scene and with the same texel grid
+   * (painted mode: the painted city, src/paint/paintedLayer.ts). It must not write depth.
+   */
+  underlay: { scene: Scene; camera: Camera } | null = null;
+  /**
+   * Keep the visible texel size even (painted mode): texel edges then sit on whole screen px of
+   * the snapped centre, the same grid the painting was rendered on.
+   */
+  evenSize = false;
 
   private readonly quadScene = new Scene();
   private readonly quadCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -52,6 +63,7 @@ export class PixelPass {
         uBgTop: { value: new Color(palette.backdropTop) },
         uBgBottom: { value: new Color(palette.backdropBottom) },
         uCanvasH: { value: 1 },
+        uView: { value: 0 },
       },
       vertexShader: /* glsl */ `
         void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
@@ -69,6 +81,7 @@ export class PixelPass {
         uniform vec3 uBgTop;
         uniform vec3 uBgBottom;
         uniform float uCanvasH;
+        uniform float uView; // 0 colour, 1 packed depth (RGB, 24 bit), 2 edge lines (AI-paint control images)
 
         // Orthographic depth is linear: map [0,1] back to metres from the camera.
         float depthAt(vec2 texel) {
@@ -80,6 +93,22 @@ export class PixelPass {
           vec2 p = gl_FragCoord.xy / uZoom + ${MARGIN.toFixed(1)} + uOffset;
           vec2 texel = floor(p) + 0.5;
           gl_FragColor = texture2D(tScene, texel / uRtSize);
+          if (uView > 0.5) {
+            // Control images for the AI-paint spike: written raw (no colour-space conversion).
+            if (gl_FragColor.a < 0.5) { gl_FragColor = vec4(1.0); return; }
+            float d0 = texture2D(tDepth, texel / uRtSize).r;
+            if (uView < 1.5) {
+              vec3 enc = fract(d0 * vec3(1.0, 255.0, 65025.0));
+              enc -= enc.yzz * vec3(1.0 / 255.0, 1.0 / 255.0, 0.0);
+              gl_FragColor = vec4(enc, 1.0);
+              return;
+            }
+            float d = depthAt(texel);
+            float far = max(max(depthAt(texel + vec2(1.0, 0.0)), depthAt(texel - vec2(1.0, 0.0))),
+                            max(depthAt(texel + vec2(0.0, 1.0)), depthAt(texel - vec2(0.0, 1.0))));
+            gl_FragColor = far - d > uDepthThreshold ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(1.0);
+            return;
+          }
           if (gl_FragColor.a < 0.5) {
             // Empty space around the diorama: soft vertical gradient in 8 stepped bands (pixel-art banding).
             float t = floor(gl_FragCoord.y / uCanvasH * 8.0) / 7.0;
@@ -103,8 +132,12 @@ export class PixelPass {
   /** Fit the canvas to the viewport (CSS px) at the given integer zoom. */
   resize(cssWidth: number, cssHeight: number, dpr: number, zoom: number): void {
     this.zoom = Math.max(1, Math.round(zoom));
-    const w = Math.ceil((cssWidth * dpr) / this.zoom);
-    const h = Math.ceil((cssHeight * dpr) / this.zoom);
+    let w = Math.ceil((cssWidth * dpr) / this.zoom);
+    let h = Math.ceil((cssHeight * dpr) / this.zoom);
+    if (this.evenSize) {
+      w += w & 1;
+      h += h & 1;
+    }
     this.size.set(w, h);
     this.target.setSize(w + 2 * MARGIN, h + 2 * MARGIN);
 
@@ -136,11 +169,24 @@ export class PixelPass {
     this.material.uniforms.uDepthThreshold.value = threshold;
   }
 
+  /** Control-image view for scripts/paint: 0 colour (normal), 1 packed depth, 2 edge lines. */
+  setView(mode: 0 | 1 | 2): void {
+    this.material.uniforms.uView.value = mode;
+  }
+
   render(scene: Scene, camera: OrthographicCamera, offsetPx: { x: number; y: number }): void {
     this.material.uniforms.uOffset.value.set(offsetPx.x, offsetPx.y);
     this.material.uniforms.uNearFar.value.set(camera.near, camera.far);
     this.renderer.setRenderTarget(this.target);
-    this.renderer.render(scene, camera);
+    if (this.underlay) {
+      this.renderer.render(this.underlay.scene, this.underlay.camera); // clears, then draws the underlay
+      const auto = this.renderer.autoClear;
+      this.renderer.autoClear = false;
+      this.renderer.render(scene, camera);
+      this.renderer.autoClear = auto;
+    } else {
+      this.renderer.render(scene, camera);
+    }
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.quadScene, this.quadCam);
   }

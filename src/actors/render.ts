@@ -5,6 +5,7 @@ import { unitBox } from '../world/instancing';
 import type { Crowd } from './crowd';
 import type { Flock } from './pigeons';
 import type { TrafficSim, VehicleKind } from './sim';
+import { variantFor } from '../paint/spriteSheets';
 
 /*
  * Rendering for the actors: three InstancedMeshes of unit boxes (vehicles + cows, people,
@@ -15,7 +16,8 @@ import type { TrafficSim, VehicleKind } from './sim';
 /** One box of a model: along (forward +), lat (left +), bottom height, then size: length, height, width. */
 type Part = [along: number, lat: number, y0: number, len: number, h: number, w: number, colour: PaletteKey | 'paint' | 'cloth'];
 
-const PAINT: Record<VehicleKind, PaletteKey[]> = {
+/** Paint colours per kind (src/paint/spriteSheets.ts PAINT_COUNT mirrors the lengths). */
+export const PAINT: Record<VehicleKind, PaletteKey[]> = {
   auto: ['autoGreen'],
   eRickshaw: ['eRickshawBlue', 'eRickshawTeal', 'autoGreen'],
   cycleRickshaw: ['rickshawMaroon'],
@@ -25,7 +27,7 @@ const PAINT: Record<VehicleKind, PaletteKey[]> = {
   cow: ['limeWhite', 'limeWhite', 'cowBrown'],
 };
 
-const CLOTH: PaletteKey[] = [
+export const CLOTH: PaletteKey[] = [
   'clothSaffron', 'clothRani', 'clothIndigo', 'clothWhite', 'clothCream', 'clothMaroon',
   'clothGreen', 'clothTurquoise', 'clothMustard', 'clothRed', 'clothKhaki', 'clothGrey',
 ];
@@ -101,7 +103,7 @@ export const OUTFITS: [PaletteKey, PaletteKey, PaletteKey][] = (() => {
 })();
 
 /** Writes yaw-rotated, scaled boxes straight into an InstancedMesh's matrix buffer. */
-class Boxes {
+export class Boxes {
   readonly mesh: InstancedMesh;
   private readonly m: Float32Array;
   private readonly c = new Color();
@@ -181,6 +183,32 @@ function glow(): MeshBasicMaterial {
   return new MeshBasicMaterial({ color: new Color(1, 1, 1), blending: AdditiveBlending, transparent: true, depthWrite: false });
 }
 
+/**
+ * Painted mode (src/paint/paintedActors.ts): vehicles whose variant has a painted sprite are drawn
+ * as sprites instead of boxes. `put` is called once per visible vehicle between begin() and end().
+ */
+export interface SpriteSink {
+  has(variant: string): boolean;
+  begin(): void;
+  put(variant: string, x: number, y: number, hx: number, hy: number): void;
+  end(): void;
+}
+
+/** One kind's model at fixed headings (data x, y, unit heading), for sprite sheets (`?sprites=`). */
+export function modelBoxes(kind: VehicleKind, paint: PaletteKey, cloth: PaletteKey, at: { x: number; y: number; hx: number; hy: number }[]): InstancedMesh {
+  const model = MODELS[kind];
+  const B = new Boxes(`sprites:${kind}`, Math.max(1, at.length * model.length));
+  at.forEach((a, i) =>
+    model.forEach((p, k) => {
+      B.colour(i * model.length + k, p[6] === 'paint' ? paint : p[6] === 'cloth' ? cloth : p[6]);
+      B.set(i * model.length + k, a.x + a.hx * p[0] - a.hy * p[1], a.y + a.hy * p[0] + a.hx * p[1], p[2], a.hx, a.hy, p[3], p[4], p[5]);
+    }),
+  );
+  B.commit();
+  B.commitColours();
+  return B.mesh;
+}
+
 export class ActorMeshes {
   readonly vehicles: Boxes;
   readonly people: Boxes;
@@ -189,6 +217,10 @@ export class ActorMeshes {
   readonly lamps: Boxes;
   readonly beams: Boxes;
   private lightsOn = false;
+  /** Sprite variant per vehicle (same draws as its 3D colours), and whether a sprite is shown for it. */
+  private readonly variant: string[] = [];
+  private spriteOn: boolean[] = [];
+  private sprites: SpriteSink | null = null;
 
   constructor(readonly sim: TrafficSim, readonly crowd: Crowd, readonly flock: Flock | null) {
     this.lamps = new Boxes('actors:lamps', sim.vehicles.length * MAX_LAMPS, unlit());
@@ -208,8 +240,11 @@ export class ActorMeshes {
     // Colours are fixed per slot: vehicles keep their kind and paint for life.
     const r = sim.rng;
     for (const v of sim.vehicles) {
-      const paint = PAINT[v.kind][Math.floor(r() * PAINT[v.kind].length)];
-      const cloth = CLOTH[Math.floor(r() * CLOTH.length)];
+      const pi = Math.floor(r() * PAINT[v.kind].length);
+      const ci = Math.floor(r() * CLOTH.length);
+      const paint = PAINT[v.kind][pi];
+      const cloth = CLOTH[ci];
+      this.variant[v.id] = variantFor(v.kind, pi, ci).id;
       MODELS[v.kind].forEach((p, k) => {
         const c = p[6] === 'paint' ? paint : p[6] === 'cloth' ? cloth : p[6];
         this.vehicles.colour(v.id * MAX_PARTS + k, c);
@@ -241,13 +276,23 @@ export class ActorMeshes {
     this.beams.mesh.visible = on;
   }
 
+  /** Painted mode: draw vehicles whose variant the sink has as sprites (null: all boxes again). */
+  setSprites(sink: SpriteSink | null): void {
+    this.sprites = sink;
+    this.spriteOn = this.sim.vehicles.map((v) => !!sink && sink.has(this.variant[v.id]));
+  }
+
   update(): void {
     const V = this.vehicles;
+    const S = this.sprites;
+    S?.begin();
     for (const v of this.sim.vehicles) {
       const base = v.id * MAX_PARTS;
       const model = MODELS[v.kind];
-      if (!v.active) {
+      const sprite = !!S && this.spriteOn[v.id];
+      if (!v.active || sprite) {
         for (let k = 0; k < model.length; k++) V.hide(base + k);
+        if (sprite && v.active) S!.put(this.variant[v.id], v.x, v.y, v.hx, v.hy);
         continue;
       }
       const { hx, hy } = v;
@@ -257,6 +302,7 @@ export class ActorMeshes {
       }
     }
     V.commit();
+    S?.end();
 
     if (this.lightsOn) {
       const L = this.lamps;

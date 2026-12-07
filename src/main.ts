@@ -1,4 +1,4 @@
-import { Group, type Mesh, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three';
+import { Group, Mesh, type Object3D, PCFShadowMap, PlaneGeometry, Scene, Vector3, WebGLRenderer } from 'three';
 import landmarks from '../data/build/slice1.landmarks.json';
 import placesData from '../data/build/slice1.places.json';
 import sliceUrl from '../data/build/slice1.geojson?url';
@@ -10,9 +10,15 @@ import type { HawaMahalPlacement } from './landmarks/hawaMahal';
 import { LANDMARKS } from './landmarks';
 import { buildLandmarks, type LandmarkPlacement } from './landmarks/registry';
 import { cameraBasis, createCamera, normalizeRot, screenToRay, updateCamera, type ScreenView } from './render/camera';
-import { setDitherCell, toonDither } from './render/materials';
+import { setDitherCell, toon, toonDither } from './render/materials';
 import { clampLevel, cssPerTexel as cssPerTexelFor, DEFAULT_LEVEL, FAR_LEVEL, levelFromHashZoom, mppForLevel, upscaleFor } from './render/zoomLevels';
 import { PixelPass } from './render/pixelPass';
+import { createPaintedLayer, hasPainting } from './paint/paintedLayer';
+import type { PaintView } from './paint/paintMath';
+import { paintStatics } from './paint/staticAsShadow';
+import { PaintedToggle } from './ui/paintedToggle';
+import { sheetById, sheetPxToScreen, OUTFIT_CLOTH, type SheetDef } from './paint/spriteSheets';
+import { CLOTH, modelBoxes, PAINT } from './actors/render';
 import { addLighting, setShadowExtent } from './sky/light';
 import { InfoCard } from './ui/infoCard';
 import { Pins } from './ui/pins';
@@ -48,6 +54,15 @@ import type { FootprintCollection } from './world/footprints';
  *   card    open this place's info card (e.g. hawa-mahal); also #z/x/y/rot/<place>
  *   t       freeze world time, IST, e.g. 2026-01-14T18:45     default: today 08:00 (screenshots: 2026-01-14T07:50)
  *   shot    1 = render once, then set window.__pjReady          (for scripts/shots.ts)
+ *   paint   1 = AI-paint control image (scripts/paint): no traffic/people/pins/UI/outline;
+ *           shadows=0 also drops cast shadows; window.__pjPaint.view() switches colour/depth/edges
+ *   painted 1 = AI-painted city as the base layer (src/paint), rot locked to 0; live actors,
+ *           lights and sun shadows on top. paintsrc=controls (dev) shows our own control renders
+ *           through the same path (alignment check). Disables itself when no pyramid was bundled.
+ *           Moving vehicles and cows become painted sprites when an atlas exists
+ *           (src/paint/paintedActors.ts; dev: spritesrc=placeholder uses the unpainted control atlas).
+ *   sprites <sheet id> (with shot=1): one sprite sheet for scripts/paint/export_sprites.ts: plain
+ *           ground, one model per heading at its cell centre (src/paint/spriteSheets.ts), rot 0
  */
 const params = new URLSearchParams(location.search);
 const num = (key: string) => {
@@ -107,7 +122,19 @@ const state = {
   target: new Vector3(num('x') ?? view.x, 0, -(num('y') ?? view.y)),
 };
 const shotMode = params.get('shot') === '1';
-const outline = params.get('outline') !== '0';
+/** `?sprites=<sheet>`: a sprite sheet control image (paint mode with an empty scene). */
+const spriteSheet: SheetDef | null = shotMode ? (sheetById(params.get('sprites') ?? '') ?? null) : null;
+const paintMode = params.get('paint') === '1' || !!spriteSheet;
+if (spriteSheet) {
+  // The camera target (0, 0) sits on the sheet centre, a texel corner; one texel = the sheet's mpp.
+  Object.assign(state, { mpp: spriteSheet.mpp, zoom: 1, rot: 0 });
+  state.target.set(0, 0, 0);
+}
+// Painted city (rot 0 only). Created before the first frame; a missing pyramid disables it.
+const painted = params.get('painted') === '1' && !paintMode ? createPaintedLayer(params, () => (dirty = true)) : null;
+if (painted) state.rot = 0;
+// The painting draws its own outlines; the depth outline would double them (outline=1 forces it).
+const outline = painted ? params.get('outline') === '1' : params.get('outline') !== '0' && !paintMode;
 const seed = Math.round(num('seed') ?? 1);
 const places = ((cityMode && cityPlaces) || placesData).places as unknown as Place[];
 const placeById = new Map(places.map((p) => [p.id, p]));
@@ -118,7 +145,7 @@ const initialPlace = params.get('card') ?? fromHash.place ?? null;
 const tParam = params.get('t');
 const clock = new Clock((tParam && parseIST(tParam)) || (shotMode ? parseIST(SHOT_DEFAULT)! : todayAtIST(8)), 'fixed');
 const events = new EventBus();
-const systems = new Systems(registerSystems());
+const systems = new Systems(registerSystems().filter((s) => !paintMode || s.id === 'daycycle'));
 let ctx: WorldContext | null = null;
 let cityPools: InstancePools | undefined;
 
@@ -129,6 +156,8 @@ declare global {
     __pjCity?: () => { loaded: number; busy: boolean; buildMs: number[] };
     /** Render stats for the last frame (scripts/shots.ts reads these). */
     __pjStats?: { calls: number; triangles: number; ms: number; geometries: number };
+    /** paint=1: switch the control-image view (0 colour, 1 packed depth, 2 edges) and re-render. */
+    __pjPaint?: { view: (mode: 0 | 1 | 2) => void };
   }
 }
 
@@ -138,9 +167,14 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
 renderer.info.autoReset = false;
 const pixel = new PixelPass(renderer);
+if (painted) {
+  pixel.evenSize = true;
+  pixel.underlay = painted.underlay;
+}
 const camera = createCamera();
 // Ground one texel further up-screen is mpp / tan(30°) ≈ 1.73·mpp deeper; edges must jump more than that.
-const applyOutline = () => pixel.setOutline(outline, Math.max(0.6, 3 * state.mpp));
+// Sprite sheets have no ground in the edge view, so smaller jumps (roof over body) count too.
+const applyOutline = () => pixel.setOutline(outline, spriteSheet ? 0.15 : Math.max(0.6, 3 * state.mpp));
 applyOutline();
 
 const scene = new Scene();
@@ -158,6 +192,7 @@ function clampTarget(v: Vector3) {
   v.z = -north;
 }
 const sun = addLighting(scene);
+if (paintMode && (params.get('shadows') === '0' || spriteSheet)) sun.castShadow = false;
 // The sun sits on a rig that follows the camera in 64 m steps, so the (static, refreshed-on-step)
 // shadow map always covers the view wherever you are in the city.
 const sunRig = new Group();
@@ -189,6 +224,22 @@ function followShadows(): boolean {
   return true;
 }
 let chunks: ChunkManager | null = null;
+
+/** Static city roots (ground, chunks, pools, landmarks): painted mode swaps their materials. */
+const staticRoots = new Set<Object3D>();
+let staticsDirty = true;
+function addStatic<T extends Object3D>(o: T): T {
+  scene.add(o);
+  staticRoots.add(o);
+  staticsDirty = true;
+  return o;
+}
+/** Painted mode: the view the painting is composited for (same rounding as snapToTexel). */
+function paintView(): PaintView {
+  const { right, up } = cameraBasis(state.rot);
+  const rt = pixel.renderSize;
+  return { cx: Math.round(state.target.dot(right) / state.mpp), cy: Math.round(state.target.dot(up) / state.mpp), mpp: state.mpp, w: rt.x, h: rt.y };
+}
 // The scene is static in Phase 1: render the shadow map once, not every frame.
 renderer.shadowMap.autoUpdate = false;
 
@@ -196,6 +247,12 @@ renderer.shadowMap.autoUpdate = false;
 applyTheme();
 const overlay = document.createElement('div');
 overlay.id = 'pj-overlay';
+if (paintMode) {
+  // Control images: the canvas only (no pins, cards, credits, time control).
+  const st = document.createElement('style');
+  st.textContent = 'body > :not(#scene){display:none !important}';
+  document.head.appendChild(st);
+}
 document.body.appendChild(overlay);
 const card = new InfoCard(document.body, {
   live: !shotMode, // screenshots stay deterministic: blurb only, no network
@@ -261,6 +318,14 @@ function frame() {
   followShadows();
   const rt = pixel.renderSize;
   const snap = updateCamera(camera, state.target, state.rot, state.mpp, rt.x, rt.y);
+  if (painted) {
+    if (staticsDirty) {
+      // Pools re-create their meshes when they grow, so re-check after every chunk load.
+      for (const r of staticRoots) paintStatics(r, painted.uniforms);
+      staticsDirty = false;
+    }
+    painted.update(paintView());
+  }
   pixel.render(scene, camera, snap.remainderPx);
   pins.update(screenView());
   if (minimap) minimap.update(viewCorners(), places.map((p) => p.anchor));
@@ -426,6 +491,7 @@ canvas.addEventListener(
 window.addEventListener('keydown', (e) => {
   if (e.key === '+' || e.key === '=') return zoomBy(1);
   if (e.key === '-' || e.key === '_') return zoomBy(-1);
+  if (painted && 'qQeE'.includes(e.key)) return; // the painting exists at rot 0 only
   if (e.key === 'q' || e.key === 'Q') state.rot = normalizeRot(state.rot + 1);
   else if (e.key === 'e' || e.key === 'E') state.rot = normalizeRot(state.rot - 1);
   else return;
@@ -443,7 +509,7 @@ window.addEventListener('hashchange', () => {
     if (fixedMode) state.zoom = Math.min(MAX_ZOOM, Math.max(1, v.zoom));
     else setLevel(levelFromHashZoom(v.zoom));
   }
-  if (v.rot !== undefined) state.rot = normalizeRot(v.rot);
+  if (v.rot !== undefined && !painted) state.rot = normalizeRot(v.rot);
   if (v.x !== undefined && v.y !== undefined) {
     state.target.set(v.x, 0, -v.y);
     clampTarget(state.target);
@@ -458,14 +524,14 @@ window.addEventListener('hashchange', () => {
 const buildMs: number[] = [];
 
 async function startCity(index: CityIndex) {
-  scene.add(buildBase(index.boundary, soil));
+  addStatic(buildBase(index.boundary, soil));
   panBounds = bounds(index.boundary);
   clampTarget(state.target);
   const pools = new InstancePools();
-  scene.add(pools.group);
+  addStatic(pools.group);
   cityPools = pools;
   const meshPools = new MeshPools();
-  scene.add(meshPools.group);
+  addStatic(meshPools.group);
   /** Pool owner per chunk AND detail, so a chunk rebuilt at the other detail never clashes. */
   const owner = (id: string, detail: ChunkDetail = 'full') => `${id}:${detail}`;
   const buildChunk = (id: string, data: FootprintCollection, detail: ChunkDetail) => {
@@ -483,7 +549,7 @@ async function startCity(index: CityIndex) {
         if (!far) g.add(buildRoofs(houses.specs, seed));
         g.add(buildTrees(placeTrees(data, seed), seed));
         if (!far) g.add(buildDressing(houses.specs, data, seed));
-        scene.add(g);
+        addStatic(g);
         return { group: g, specs: houses.specs, data, detail };
       }),
     );
@@ -502,12 +568,14 @@ async function startCity(index: CityIndex) {
     },
     dispose: (id, built) => {
       scene.remove(built.group);
+      staticRoots.delete(built.group);
       built.group.traverse((o) => (o as Mesh).geometry?.dispose());
       pools.remove(owner(id, built.detail));
       meshPools.remove(owner(id, built.detail));
     },
     onLoad: (id, built) => {
       systems.chunk(id, 'load', built);
+      staticsDirty = true;
       sun.shadow.needsUpdate = true;
       renderer.shadowMap.needsUpdate = true;
     },
@@ -517,11 +585,54 @@ async function startCity(index: CityIndex) {
   if (shotMode) await chunks.loadAll(screenView());
   else chunks.setView(screenView());
   // Hand-built landmarks: few and always loaded; instanced parts share the city pools.
-  scene.add(buildLandmarks(landmarkPlacements, LANDMARKS, (owner, batches) => pools.add(owner, batches)));
+  addStatic(buildLandmarks(landmarkPlacements, LANDMARKS, (owner, batches) => pools.add(owner, batches)));
+}
+
+/** `?sprites=<sheet>`: plain ground and one model per heading, each ground point on its cell centre. */
+let spriteGround: Mesh | null = null;
+/** Rot-0 screen metres (x right, y up) to the ground point (data metres) that projects there. */
+function toGround(sx: number, sy: number): [number, number] {
+  const { right, up } = cameraBasis(0);
+  const upGround = new Vector3(up.x, 0, up.z);
+  const v = new Vector3().addScaledVector(right, sx).addScaledVector(upGround, sy / upGround.dot(up));
+  return [v.x, -v.z];
+}
+function startSprites(sheet: SheetDef) {
+  const ground = new Mesh(new PlaneGeometry(400, 400), toon('ground'));
+  ground.rotation.x = -Math.PI / 2;
+  ground.name = 'sprites:ground';
+  scene.add(ground);
+  spriteGround = ground;
+  const at = sheet.cells.map((c) => {
+    const [x, y] = toGround(...sheetPxToScreen(sheet, c.ax, c.ay));
+    const th = (c.deg * Math.PI) / 180;
+    return { x, y, hx: Math.cos(th), hy: Math.sin(th) };
+  });
+  const cloth = sheet.outfit ? OUTFIT_CLOTH[sheet.outfit] : CLOTH[0];
+  scene.add(modelBoxes(sheet.kind, PAINT[sheet.kind][sheet.paint], cloth, at));
 }
 
 async function start() {
   resize();
+  if (spriteSheet) {
+    startSprites(spriteSheet);
+    ctx = { scene, renderer, sun, slice: { type: 'FeatureCollection', features: [] }, specs: [], places: [], clock, events, screenView,
+      invalidate: () => (dirty = true), refreshShadows: () => (dirty = true), setBackdrop: (top, bottom) => pixel.setBackdrop(top, bottom),
+      overlay, params, seed, shot: true };
+    await systems.init(ctx);
+    systems.update(0, clock.now(), ctx);
+    frame();
+    // Colour with the ground; packed depth (-> mask) and edges without it.
+    window.__pjPaint = {
+      view: (mode) => {
+        spriteGround!.visible = mode === 0;
+        pixel.setView(mode);
+        frame();
+      },
+    };
+    window.__pjReady = true;
+    return;
+  }
   let slice: FootprintCollection = { type: 'FeatureCollection', features: [] };
   let specs: ShopHouseSpec[] = [];
   try {
@@ -532,18 +643,18 @@ async function start() {
     slice = await loadSlice(sliceUrl);
     const boundary = (slice as unknown as { properties?: { boundary?: Pt[] } }).properties?.boundary;
     if (boundary) {
-      scene.add(buildBase(boundary, soil));
+      addStatic(buildBase(boundary, soil));
       panBounds = bounds(boundary);
       clampTarget(state.target);
     }
-    scene.add(buildFootprints(slice, { skip: ['building'], mpp: state.mpp }));
+    addStatic(buildFootprints(slice, { skip: ['building'], mpp: state.mpp }));
     const houses = buildShopHouses(slice, seed);
     specs = houses.specs;
-    scene.add(houses.group);
-    scene.add(buildRoofs(houses.specs, seed));
-    scene.add(buildTrees(placeTrees({ ...slice, properties: { ...(slice.properties ?? {}), reserved: reservedRings } }, seed), seed));
-    scene.add(buildDressing(houses.specs, slice, seed));
-    scene.add(buildLandmarks(landmarkPlacements, LANDMARKS));
+    addStatic(houses.group);
+    addStatic(buildRoofs(houses.specs, seed));
+    addStatic(buildTrees(placeTrees({ ...slice, properties: { ...(slice.properties ?? {}), reserved: reservedRings } }, seed), seed));
+    addStatic(buildDressing(houses.specs, slice, seed));
+    addStatic(buildLandmarks(landmarkPlacements, LANDMARKS));
   } catch (err) {
     if (err !== 'city') console.error('[pixeljaipur] slice failed to load', err);
   }
@@ -577,6 +688,8 @@ async function start() {
       dirty = true;
     },
     setBackdrop: (top, bottom) => pixel.setBackdrop(top, bottom),
+    setPaintTint: painted ? (hex) => painted.setTint(hex) : undefined,
+    paint: painted?.uniforms,
     overlay,
     params,
     seed,
@@ -586,11 +699,22 @@ async function start() {
   await systems.init(ctx);
   // Chunks built before the systems existed (screenshot mode loads them up front): replay.
   chunks?.forEachLoaded((id, built) => systems.chunk(id, 'load', built));
+  staticsDirty = true;
   systems.update(0, clock.now(), ctx);
+  if (painted && shotMode) await painted.ready(paintView());
+  if (!shotMode && !paintMode && hasPainting()) new PaintedToggle(overlay, !!painted);
   sun.shadow.needsUpdate = true;
   renderer.shadowMap.needsUpdate = true;
   if (shotMode) {
     frame();
+    if (paintMode) {
+      window.__pjPaint = {
+        view: (mode) => {
+          pixel.setView(mode);
+          frame();
+        },
+      };
+    }
     window.__pjReady = true;
   } else {
     loop();
