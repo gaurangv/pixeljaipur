@@ -12,7 +12,9 @@
     "data": "uv run scripts/fetch_osm.py && uv run scripts/fetch_overture.py && uv run scripts/fetch_places.py && uv run scripts/build_slice.py",
     "size": "tsx scripts/size.ts",
     "travel": "tsx scripts/travel.ts",
-    "data:city": "uv run scripts/fetch_osm.py --slice walled && uv run scripts/fetch_overture.py --slice walled && uv run scripts/fetch_places.py --slice walled && uv run scripts/build_slice.py --slice walled"
+    "data:city": "uv run scripts/fetch_osm.py --slice walled && uv run scripts/fetch_overture.py --slice walled && uv run scripts/fetch_places.py --slice walled && uv run scripts/build_slice.py --slice walled",
+    "og": "tsx scripts/og.ts",
+    "video": "tsx scripts/video.ts"
   },
   "dependencies": {
     "suncalc": "^2.1.4",
