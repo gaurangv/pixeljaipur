@@ -65,6 +65,10 @@ pixeljaipur/
 - Every new asset gets a line in `public/assets/LICENSES.md`.
 - After visual changes, run the Playwright screenshot script and look at the PNG before calling the task done.
 
+## Status (2026-12-06)
+
+Phases 0–2 are done (live at https://gaurangv.github.io/pixeljaipur/). Open from them: the mood board, the freesound shortlist (replaced by ElevenLabs recordings on branch `sound-assets`, waiting for an audition) and live weather. Phase 3 is mostly done: landmarks 1–5 (incl. the Diwan-i-Aam, all 8 gates with cards, 5.4 km of traced wall), chunk streaming, far detail, search and minimap. Still open in Phase 3: hand-built bazaar streets (landmark 6), generator v2, rule-based heights, ~2.85 km of untraced wall, and a fresh `npm run travel -- --gpu` check. The backlog's AI-painted map mode shipped as `?painted=1` (rot 0, live traffic on top; moving vehicles still 3D). Phase 4 hasn't started.
+
 ## Phase 0 — Foundations (about 1 weekend)
 
 Goal: a scaffolded repo, a locked palette and a data extract for the first block, so Phase 1 is pure building.
@@ -78,10 +82,10 @@ Goal: a scaffolded repo, a locked palette and a data extract for the first block
 
 **Tasks**
 
-- [ ] Create the repo, Vite + TS + three.js scaffold, CLAUDE.md and docs/PLAN.md
-- [ ] Define the Phase 1 boundary as a GeoJSON polygon: Badi Chaupar square, the Hawa Mahal frontage and about 200 m of Johari Bazaar
-- [ ] Write `scripts/fetch_osm.py` to pull buildings, roads and landuse for that polygon, project it to metres and save `data/build/slice1.geojson`
-- [ ] Lock the palette in `palette.ts`: terracotta pink, sandstone, lime-white borders, faded turquoise doors, marigold, bazaar awning colours, plus night and dusk tints
+- [x] Create the repo, Vite + TS + three.js scaffold, CLAUDE.md and docs/PLAN.md
+- [x] Define the Phase 1 boundary as a GeoJSON polygon: Badi Chaupar square, the Hawa Mahal frontage and about 200 m of Johari Bazaar
+- [x] Write `scripts/fetch_osm.py` to pull buildings, roads and landuse for that polygon, project it to metres and save `data/build/slice1.geojson`
+- [x] Lock the palette in `palette.ts`: terracotta pink, sandstone, lime-white borders, faded turquoise doors, marigold, bazaar awning colours, plus night and dusk tints
 - [ ] Build a mood board of 20–30 reference photos in `docs/refs/` (your own or licensed Wikimedia Commons images only)
 - [x] Pick the pixel scale and test three: 0.33, 0.5 and 1 m per pixel (chose 0.5)
 - [ ] Make an audio shortlist from freesound.org (CC0 or CC-BY): bazaar crowd, auto horns, pigeons, temple bells, chai seller
@@ -94,14 +98,14 @@ Goal: one beautiful, static, explorable block. It should be good enough that a s
 
 **Tasks**
 
-- [ ] Iso camera: orthographic, 4 snap rotations (Q/E), pan by drag, zoom in integer pixel steps so pixels never shimmer
-- [ ] Pixel pass: render at 1/3 to 1/4 resolution, nearest-neighbour upscale, optional palette-snap shader and 1 px outlines
-- [ ] Ground: roads, footpaths and the Badi Chaupar square from the GeoJSON, with sandstone paving and kerbs
-- [ ] Shop-house generator: takes a footprint and outputs a ground-floor arcade of arches, upper floors, chhajja ledges, jharokhas and rooftop chhatris. Randomise with a seed so the same street looks the same every load.
-- [ ] Hawa Mahal model, hand-built from modules: a repeating jharokha unit stacked into the five-tier pyramid facade. This is the hero asset, so spend the time here.
-- [ ] Bazaar dressing: awnings, sign boards, fabric bundles, fruit carts, electric wires, a cow or two (static for now)
-- [ ] URL state like isometricmumbai.com: `/#z/x/y/rot`, so any view is shareable
-- [ ] Loading: one compressed JSON for the slice plus a texture atlas. Target under 2 MB and first paint under 2 s.
+- [x] Iso camera: orthographic, 4 snap rotations (Q/E), pan by drag, zoom in integer pixel steps so pixels never shimmer
+- [x] Pixel pass: render at 1/3 to 1/4 resolution, nearest-neighbour upscale, optional palette-snap shader and 1 px outlines
+- [x] Ground: roads, footpaths and the Badi Chaupar square from the GeoJSON, with sandstone paving and kerbs
+- [x] Shop-house generator: takes a footprint and outputs a ground-floor arcade of arches, upper floors, chhajja ledges, jharokhas and rooftop chhatris. Randomise with a seed so the same street looks the same every load.
+- [x] Hawa Mahal model, hand-built from modules: a repeating jharokha unit stacked into the five-tier pyramid facade. This is the hero asset, so spend the time here.
+- [x] Bazaar dressing: awnings, sign boards, fabric bundles, fruit carts, electric wires, a cow or two (static for now)
+- [x] URL state like isometricmumbai.com: `/#z/x/y/rot`, so any view is shareable
+- [x] Loading: one compressed JSON for the slice plus a texture atlas. Target under 2 MB and first paint under 2 s.
 
 **Done when:** 60 fps on a laptop, smooth on a phone, and a shareable link opens on Hawa Mahal.
 
@@ -111,24 +115,24 @@ Goal: leave it open in a tab and it feels like standing in the bazaar.
 
 **Time and light**
 
-- [ ] Day cycle driven by suncalc for Jaipur in IST, using real time by default plus a time scrubber
-- [ ] Lighting presets blended by sun altitude: harsh noon, golden hour (the pink glows), blue dusk, night
-- [ ] At dusk, street lamps, shop bulbs and window glows switch on one by one rather than all at once
+- [x] Day cycle driven by suncalc for Jaipur in IST, using real time by default plus a time scrubber
+- [x] Lighting presets blended by sun altitude: harsh noon, golden hour (the pink glows), blue dusk, night
+- [x] At dusk, street lamps, shop bulbs and window glows switch on one by one rather than all at once
 - [ ] Live weather from Open-Meteo: dust haze, monsoon rain with puddle reflections, wind that moves awnings
 
 **Movement**
 
-- [ ] Lane graph built from OSM roads, with agents following splines and simple give-way rules at Badi Chaupar
-- [ ] Vehicles and animals: autos, e-rickshaws, cycle rickshaws, scooters, a bus, a camel cart, wandering cows
-- [ ] Crowds of tiny 4–6 px pedestrians, denser in the evening
-- [ ] Pigeons that burst off the Hawa Mahal ledges when you click near them
+- [x] Lane graph built from OSM roads, with agents following splines and simple give-way rules at Badi Chaupar
+- [x] Vehicles and animals: autos, e-rickshaws, cycle rickshaws, scooters, a bus, a camel cart, wandering cows
+- [x] Crowds of tiny 4–6 px pedestrians, denser in the evening
+- [x] Pigeons that burst off the Hawa Mahal ledges when you click near them
 
 **Sound**
 
-- [ ] Sound zones placed in the world (bazaar crowd, traffic, pigeons, temple), with volume and stereo pan set by camera position and zoom
-- [ ] Time-aware mix: quiet early morning, peak bazaar at 7 pm, crickets at night
-- [ ] One-off sounds tied to events: a horn when an auto brakes, a bell when the temple aarti starts
-- [ ] Mute toggle and a "listen" mode that hides the UI
+- [x] Sound zones placed in the world (bazaar crowd, traffic, pigeons, temple), with volume and stereo pan set by camera position and zoom
+- [x] Time-aware mix: quiet early morning, peak bazaar at 7 pm, crickets at night
+- [x] One-off sounds tied to events: a horn when an auto brakes, a bell when the temple aarti starts
+- [x] Mute toggle and a "listen" mode that hides the UI
 
 **Done when:** a 60-second screen recording at dusk feels real without any narration.
 
@@ -151,7 +155,7 @@ Goal: the whole walled city, with the hand-built quality kept where people look 
 - [x] Instancing and level of detail: far chunks become simple boxes with baked colour (zoom levels <= -2; city-wide instance and mesh pools)
 - [ ] Generator v2: block-type rules (havelis with courtyards, temple-front shops, rooftop water tanks and satellite dishes)
 - [ ] Heights: OSM levels where they exist, otherwise rule-based (2–4 storeys in bazaars)
-- [ ] Search box and a mini-map of the nine-block grid
+- [x] Search box and a mini-map of the nine-block grid
 
 **Optional experiment:** try the AI-tile route for the city outside the walls as a soft, low-detail backdrop, reusing the open-source isometric-mumbai pipeline and its LoRA. You learn the other main method without giving up the diorama.
 
