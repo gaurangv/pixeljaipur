@@ -53,7 +53,9 @@ Stream B: in `?painted=1`, moving vehicles and cows are drawn as AI-painted spri
 - **Same pipeline, two more kinds.** `SpriteKind = VehicleKind | 'person' | 'pigeon'`. They use the same sheets, the cell-by-cell painting (`paint.ts --grid sprites --single`), `sprite_cells.ts` split/join, the atlas and the sink, so there is still one atlas and one draw call.
 - **8 headings, 8 cells.** Both kinds get 8 headings, 45° apart. The offset is 31.5°, so the street grid still falls on a heading. Their sheets hold 8 cells in the top two rows of the 1024² sheet. The other half is rendered as plain ground but never cut or painted (80 paint calls in all, not 160).
   - People are close to symmetric, and pigeons are tiny on screen (about 4 px at level 5), so 16 headings would double the paint bill for nothing visible.
-- **People: 8 outfits.** These are picked from `OUTFITS`: saris in saffron, red and turquoise; a white kurta-pyjama; a white shirt with blue trousers; a mustard shirt with khaki trousers; a saffron safa and a red safa.
+- **People: 8 outfits.** These are picked from `OUTFITS`: a red sari, a turquoise sari, a white kurta-pyjama, a red safa with a white kurta, and four shirt-and-trouser looks (white/blue, saffron/khaki, blue/grey, red/blue).
+  - Shirts are 36 of the 50 outfits. A first pick with only 2 shirts put most of the crowd in one mustard-shirt look.
+  - Of the 50 outfits, 5/3 map to the saris, 5 to the kurta (it also takes the single-colour shirt-on-trouser combos), 4 to the safa, and 5/10/11/7 to the shirts.
   - Each sheet is `person-<i>` with `look` = its OUTFITS index. `PERSON_LOOKS` holds the painter's words for each one ("Rajasthani person walking, in a red sari").
   - **Mapping.** A walker's `p.look` (any of the 50 outfits) maps to the nearest painted look *of the same dress*: sari, kurta, turban or shirt (`outfitCategory`). Nearest means the smallest RGB distance over legs, torso and head; ties go to the lower index.
   - So a rani-pink sari is painted as the red sari, and a green shirt stays a shirt. It is computed once per walker and is deterministic.
@@ -64,4 +66,5 @@ Stream B: in `?painted=1`, moving vehicles and cows are drawn as AI-painted spri
   - **Height.** `SpriteSink.put` takes an optional z: the sprite's ground point is the bird's feet at its height (ledge or flight). The depth pull works as before.
 - **Box fallback per actor.** People whose look has no sprite in the atlas stay boxes. Pigeons stay boxes only when neither pose is in the atlas. Capacity is vehicles + walkers + birds.
 - **Scale.** At FILL 0.75, a person is 0.0092 m/sheet px (0.018 in the atlas) and a pigeon 0.0043 (0.0087). That is far finer than any zoom level, but it gives the painter about 380 px of person per 512 px cell.
-  - The atlas grows by 80 small cells. If size matters once they're painted, use a per-kind atlas scale (see the next point).
+  - The placeholder atlas is now 1024 × 2728 (400 cells), about 350 px taller than with vehicles only. If size matters once they're painted, give the atlas a per-kind scale.
+- **Control fidelity.** Person cells score low edge F1 (down to 0.11; plain columns have few depth edges), like bus and auto. Judge painted people by eye.

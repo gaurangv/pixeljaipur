@@ -140,18 +140,19 @@ export interface Variant {
 
 /**
  * People: 8 representative outfits (indices into render.ts OUTFITS: 0-7 saris, 8-9 kurta-pyjama,
- * 10-45 shirt + trousers, 46-49 safa turbans) with the words the painter gets. Every walker's
- * outfit maps to the nearest of these (personLookFor).
+ * 10-45 shirt + trousers (10 + 3·cloth + legs), 46-49 safa turbans) with the words the painter
+ * gets. Shirts are 36 of the 50 outfits, so they get 4 of the 8. Every walker's outfit maps to the
+ * nearest of these (personLookFor).
  */
 export const PERSON_LOOKS: { outfit: number; desc: string }[] = [
-  { outfit: 0, desc: 'a saffron sari' },
   { outfit: 4, desc: 'a red sari' },
   { outfit: 2, desc: 'a turquoise sari' },
   { outfit: 8, desc: 'a white kurta pyjama' },
-  { outfit: 19, desc: 'a white shirt and blue trousers' },
-  { outfit: 35, desc: 'a mustard yellow shirt and khaki trousers' },
-  { outfit: 46, desc: 'a white kurta and a saffron turban' },
   { outfit: 47, desc: 'a white kurta and a red turban' },
+  { outfit: 19, desc: 'a white shirt and blue trousers' },
+  { outfit: 11, desc: 'a saffron shirt and khaki trousers' },
+  { outfit: 18, desc: 'a blue shirt and grey trousers' },
+  { outfit: 37, desc: 'a red shirt and blue trousers' },
 ];
 
 /** Pigeon poses: `s` wings folded (perched, or between wing beats), `f` wings raised (flying). */

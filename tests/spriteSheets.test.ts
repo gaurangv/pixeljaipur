@@ -194,10 +194,11 @@ describe('people and pigeons', () => {
       used.add(i);
     }
     expect(used.size).toBe(8);
-    // the rani-pink sari goes to the red sari, the cream kurta to the white one, the rani safa to the red one
-    expect(personLookFor(OUTFITS, 1)).toBe(1);
-    expect(personLookFor(OUTFITS, 9)).toBe(3);
-    expect(personLookFor(OUTFITS, 48)).toBe(7);
+    // the rani-pink sari goes to the red sari, the green one to the turquoise, the cream kurta to the white one, the rani safa to the red one
+    expect(personLookFor(OUTFITS, 1)).toBe(0);
+    expect(personLookFor(OUTFITS, 5)).toBe(1);
+    expect(personLookFor(OUTFITS, 9)).toBe(2);
+    expect(personLookFor(OUTFITS, 48)).toBe(3);
   });
 
   it('has a sprite model per person / pigeon sheet that matches the kind box', () => {
