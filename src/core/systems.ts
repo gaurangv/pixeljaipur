@@ -5,6 +5,7 @@ import type { Place } from '../ui/places';
 import type { FootprintCollection } from '../world/footprints';
 import type { ShopHouseSpec } from '../world/shopHouse';
 import type { InstancePools } from '../world/pools';
+import type { PaintUniforms } from '../paint/paintedLayer';
 import type { Clock, WorldTime } from './clock';
 import type { EventBus } from './events';
 
@@ -37,6 +38,8 @@ export interface WorldContext {
    * white = untouched). Absent when the painting isn't shown.
    */
   setPaintTint?(hex: number): void;
+  /** Painted mode: the painted layer's shared uniforms (grade uPjTint); painted sprites use them. */
+  paint?: PaintUniforms;
   /** HTML layer over the canvas for UI (pointer-events: none on the layer itself). */
   overlay: HTMLElement;
   params: URLSearchParams;

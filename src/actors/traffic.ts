@@ -15,6 +15,7 @@ import { Flock } from './pigeons';
 import { ActorMeshes, OUTFITS } from './render';
 import { TrafficSim } from './sim';
 import { effectiveAltitude, sunPosition } from '../sky/sunModel';
+import { loadPaintedActors } from '../paint/paintedActors';
 
 /** Headlights on when the sun is below this altitude (dusk to dawn). */
 export const HEADLIGHT_ALT_DEG = 4;
@@ -93,6 +94,14 @@ export function createTraffic(): System {
       meshes = new ActorMeshes(sim, crowd, flock);
       meshes.setLights(headlightsAt(ctx.clock.now().date));
       for (const m of meshes.meshes) group.add(m);
+      // Painted mode: vehicles and cows with a painted sprite draw as sprites (null: all stay 3D).
+      if (ctx.paint) {
+        const sprites = await loadPaintedActors(ctx.params, ctx.paint, sim.vehicles.length);
+        if (sprites) {
+          group.add(sprites.mesh);
+          meshes.setSprites(sprites);
+        }
+      }
       ctx.scene.add(group);
 
       if (shot) {

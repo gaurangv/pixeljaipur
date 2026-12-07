@@ -1,4 +1,4 @@
-import { Group, type Mesh, type Object3D, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three';
+import { Group, Mesh, type Object3D, PCFShadowMap, PlaneGeometry, Scene, Vector3, WebGLRenderer } from 'three';
 import landmarks from '../data/build/slice1.landmarks.json';
 import placesData from '../data/build/slice1.places.json';
 import sliceUrl from '../data/build/slice1.geojson?url';
@@ -10,13 +10,15 @@ import type { HawaMahalPlacement } from './landmarks/hawaMahal';
 import { LANDMARKS } from './landmarks';
 import { buildLandmarks, type LandmarkPlacement } from './landmarks/registry';
 import { cameraBasis, createCamera, normalizeRot, screenToRay, updateCamera, type ScreenView } from './render/camera';
-import { setDitherCell, toonDither } from './render/materials';
+import { setDitherCell, toon, toonDither } from './render/materials';
 import { clampLevel, cssPerTexel as cssPerTexelFor, DEFAULT_LEVEL, FAR_LEVEL, levelFromHashZoom, mppForLevel, upscaleFor } from './render/zoomLevels';
 import { PixelPass } from './render/pixelPass';
 import { createPaintedLayer, hasPainting } from './paint/paintedLayer';
 import type { PaintView } from './paint/paintMath';
 import { paintStatics } from './paint/staticAsShadow';
 import { PaintedToggle } from './ui/paintedToggle';
+import { sheetById, sheetPxToScreen, OUTFIT_CLOTH, type SheetDef } from './paint/spriteSheets';
+import { CLOTH, modelBoxes, PAINT } from './actors/render';
 import { addLighting, setShadowExtent } from './sky/light';
 import { InfoCard } from './ui/infoCard';
 import { Pins } from './ui/pins';
@@ -57,6 +59,10 @@ import type { FootprintCollection } from './world/footprints';
  *   painted 1 = AI-painted city as the base layer (src/paint), rot locked to 0; live actors,
  *           lights and sun shadows on top. paintsrc=controls (dev) shows our own control renders
  *           through the same path (alignment check). Disables itself when no pyramid was bundled.
+ *           Moving vehicles and cows become painted sprites when an atlas exists
+ *           (src/paint/paintedActors.ts; dev: spritesrc=placeholder uses the unpainted control atlas).
+ *   sprites <sheet id> (with shot=1): one sprite sheet for scripts/paint/export_sprites.ts: plain
+ *           ground, one model per heading at its cell centre (src/paint/spriteSheets.ts), rot 0
  */
 const params = new URLSearchParams(location.search);
 const num = (key: string) => {
@@ -116,7 +122,14 @@ const state = {
   target: new Vector3(num('x') ?? view.x, 0, -(num('y') ?? view.y)),
 };
 const shotMode = params.get('shot') === '1';
-const paintMode = params.get('paint') === '1';
+/** `?sprites=<sheet>`: a sprite sheet control image (paint mode with an empty scene). */
+const spriteSheet: SheetDef | null = shotMode ? (sheetById(params.get('sprites') ?? '') ?? null) : null;
+const paintMode = params.get('paint') === '1' || !!spriteSheet;
+if (spriteSheet) {
+  // The camera target (0, 0) sits on the sheet centre, a texel corner; one texel = the sheet's mpp.
+  Object.assign(state, { mpp: spriteSheet.mpp, zoom: 1, rot: 0 });
+  state.target.set(0, 0, 0);
+}
 // Painted city (rot 0 only). Created before the first frame; a missing pyramid disables it.
 const painted = params.get('painted') === '1' && !paintMode ? createPaintedLayer(params, () => (dirty = true)) : null;
 if (painted) state.rot = 0;
@@ -160,7 +173,8 @@ if (painted) {
 }
 const camera = createCamera();
 // Ground one texel further up-screen is mpp / tan(30°) ≈ 1.73·mpp deeper; edges must jump more than that.
-const applyOutline = () => pixel.setOutline(outline, Math.max(0.6, 3 * state.mpp));
+// Sprite sheets have no ground in the edge view, so smaller jumps (roof over body) count too.
+const applyOutline = () => pixel.setOutline(outline, spriteSheet ? 0.15 : Math.max(0.6, 3 * state.mpp));
 applyOutline();
 
 const scene = new Scene();
@@ -178,7 +192,7 @@ function clampTarget(v: Vector3) {
   v.z = -north;
 }
 const sun = addLighting(scene);
-if (paintMode && params.get('shadows') === '0') sun.castShadow = false;
+if (paintMode && (params.get('shadows') === '0' || spriteSheet)) sun.castShadow = false;
 // The sun sits on a rig that follows the camera in 64 m steps, so the (static, refreshed-on-step)
 // shadow map always covers the view wherever you are in the city.
 const sunRig = new Group();
@@ -574,8 +588,51 @@ async function startCity(index: CityIndex) {
   addStatic(buildLandmarks(landmarkPlacements, LANDMARKS, (owner, batches) => pools.add(owner, batches)));
 }
 
+/** `?sprites=<sheet>`: plain ground and one model per heading, each ground point on its cell centre. */
+let spriteGround: Mesh | null = null;
+/** Rot-0 screen metres (x right, y up) to the ground point (data metres) that projects there. */
+function toGround(sx: number, sy: number): [number, number] {
+  const { right, up } = cameraBasis(0);
+  const upGround = new Vector3(up.x, 0, up.z);
+  const v = new Vector3().addScaledVector(right, sx).addScaledVector(upGround, sy / upGround.dot(up));
+  return [v.x, -v.z];
+}
+function startSprites(sheet: SheetDef) {
+  const ground = new Mesh(new PlaneGeometry(400, 400), toon('ground'));
+  ground.rotation.x = -Math.PI / 2;
+  ground.name = 'sprites:ground';
+  scene.add(ground);
+  spriteGround = ground;
+  const at = sheet.cells.map((c) => {
+    const [x, y] = toGround(...sheetPxToScreen(sheet, c.ax, c.ay));
+    const th = (c.deg * Math.PI) / 180;
+    return { x, y, hx: Math.cos(th), hy: Math.sin(th) };
+  });
+  const cloth = sheet.outfit ? OUTFIT_CLOTH[sheet.outfit] : CLOTH[0];
+  scene.add(modelBoxes(sheet.kind, PAINT[sheet.kind][sheet.paint], cloth, at));
+}
+
 async function start() {
   resize();
+  if (spriteSheet) {
+    startSprites(spriteSheet);
+    ctx = { scene, renderer, sun, slice: { type: 'FeatureCollection', features: [] }, specs: [], places: [], clock, events, screenView,
+      invalidate: () => (dirty = true), refreshShadows: () => (dirty = true), setBackdrop: (top, bottom) => pixel.setBackdrop(top, bottom),
+      overlay, params, seed, shot: true };
+    await systems.init(ctx);
+    systems.update(0, clock.now(), ctx);
+    frame();
+    // Colour with the ground; packed depth (-> mask) and edges without it.
+    window.__pjPaint = {
+      view: (mode) => {
+        spriteGround!.visible = mode === 0;
+        pixel.setView(mode);
+        frame();
+      },
+    };
+    window.__pjReady = true;
+    return;
+  }
   let slice: FootprintCollection = { type: 'FeatureCollection', features: [] };
   let specs: ShopHouseSpec[] = [];
   try {
@@ -632,6 +689,7 @@ async function start() {
     },
     setBackdrop: (top, bottom) => pixel.setBackdrop(top, bottom),
     setPaintTint: painted ? (hex) => painted.setTint(hex) : undefined,
+    paint: painted?.uniforms,
     overlay,
     params,
     seed,
