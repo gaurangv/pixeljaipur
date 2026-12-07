@@ -45,3 +45,6 @@
 - **Data.** `scripts/build_slice.py` now writes `worship` on OSM buildings. Regenerate
   `data/build/` after merging (`uv run scripts/build_slice.py --slice walled`); the app runs
   without it (rule-picked shrines only).
+- **Checks.** Draw calls max 60 (level -1; was 58), near views +2. `npm run travel -- --gpu`:
+  longest chunk wait 226 ms (was 229), chunk build median 46 ms / max 96 (was 38 / 98), frame p95
+  17.0 ms (same). Initial download 0.47 MB gzip.
