@@ -10,6 +10,11 @@
  * Controls come from data/paint/city/controls/ (export_controls.ts --grid city); paintings go to
  * data/paint/city/illustration/<tile>.png (+ .json). --redo repaints cached tiles (overwrites them).
  * Spend is added up in data/paint/city/spend.json.
+ *
+ * Sprite mode (painted actors): the same style, model and seed on the sprite sheets.
+ *   npx tsx scripts/paint/paint.ts --grid sprites [--tiles auto-0,scooter-0] [--limit N] [--redo ids] [--yes]
+ * Controls come from data/paint/sprites/controls/<sheet>-colour.png (export_sprites.ts); paintings
+ * go to data/paint/sprites/illustration/<sheet>.png (+ .json); spend in data/paint/sprites/spend.json.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -17,6 +22,7 @@ import { ALL_PATCHES } from './patches';
 import { cityGrid, pilotTiles } from './grid';
 import { MIN_COVERAGE, paintable, readCoverage } from './coverage';
 import { MODELS, SEEDS, STYLES } from './styles';
+import { SHEETS } from '../../src/paint/spriteSheets';
 import { download, FalError, imageRef, run, type ImageMode } from './fal';
 
 const args = process.argv.slice(2);
@@ -28,7 +34,8 @@ const pick = <T extends { id: string; slug?: string }>(all: T[], names?: string[
   names ? all.filter((x) => names.includes(x.id) || (x.slug && names.includes(x.slug))) : all;
 
 const go = args.includes('--yes');
-const city = opt('grid')?.[0] === 'city';
+const sprites = opt('grid')?.[0] === 'sprites';
+const city = opt('grid')?.[0] === 'city' || sprites;
 
 /** The painted city's fixed style, model and seed (the seam test's shared seed). */
 const CITY_STYLE = 'illustration';
@@ -41,7 +48,14 @@ const CITY_SEED = 5505; // pilot round 2 seed (with CITY_PROMPT_SUFFIX)
 const CITY_PROMPT_SUFFIX =
   ' Keep every building exactly the colour it has in the input: white and cream buildings stay white and cream, pink buildings stay pink. Even exposure across the whole image, no haze, no glow, no bright or faded patches.';
 
-const root = resolve(city ? 'data/paint/city' : 'data/paint/spike');
+/**
+ * Sprite sheets: isolated vehicles and animals. The base prompt's "No people, no vehicles" would
+ * fight the content, so it is dropped (riders and cows are the subject here).
+ */
+const SPRITE_PROMPT_SUFFIX =
+  ' These are isolated vehicles and animals on plain sand ground: keep each one exactly in its place, size and shape, keep their colours, paint nothing else in the image.';
+
+const root = resolve(sprites ? 'data/paint/sprites' : city ? 'data/paint/city' : 'data/paint/spike');
 interface Job {
   s: (typeof STYLES)[number];
   m: (typeof MODELS)[number];
@@ -51,7 +65,31 @@ interface Job {
   seed: number;
 }
 let jobs: Job[];
-if (city) {
+if (sprites) {
+  const base = STYLES.find((x) => x.id === CITY_STYLE)!;
+  const prompt = `${base.prompt.replace('No people, no vehicles, no text, no border.', 'No text, no border.')}${CITY_PROMPT_SUFFIX}${SPRITE_PROMPT_SUFFIX}`;
+  const s = { ...base, prompt };
+  const m = MODELS.find((x) => x.slug === CITY_MODEL)!;
+  const ids = opt('tiles');
+  const unknown = (ids ?? []).filter((id) => !SHEETS.some((sh) => sh.id === id));
+  if (unknown.length) {
+    console.error(`unknown sheet ids: ${unknown.join(' ')}; known: ${SHEETS.map((sh) => sh.id).join(' ')}`);
+    process.exit(1);
+  }
+  jobs = SHEETS.filter((sh) => !ids || ids.includes(sh.id)).map((sh) => ({
+    s,
+    m,
+    p: { id: sh.id },
+    out: resolve(root, CITY_STYLE, `${sh.id}.png`),
+    control: resolve(root, 'controls', `${sh.id}-colour.png`),
+    seed: CITY_SEED,
+  }));
+  const noControl = jobs.filter((j) => !existsSync(j.control));
+  if (noControl.length) {
+    console.error(`${noControl.length} sheets have no control yet (${noControl.slice(0, 6).map((j) => j.p.id).join(' ')}): run export_sprites.ts first`);
+    process.exit(1);
+  }
+} else if (city) {
   const base = STYLES.find((x) => x.id === CITY_STYLE)!;
   const s = { ...base, prompt: `${base.prompt}${CITY_PROMPT_SUFFIX}` };
   const m = MODELS.find((x) => x.slug === CITY_MODEL)!;
