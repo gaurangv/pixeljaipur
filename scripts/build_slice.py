@@ -17,6 +17,7 @@ Building properties written:
   id, source (osm | overture:google | overture:microsoft | overture:esri | generated),
   front   indices of exterior-ring edges that face a street (ring is CCW, edge i = p[i] -> p[i+1])
   bazaar  true if a front faces a main bazaar road (primary/secondary/tertiary)
+  bazaarId, bazaarFront  hand-built bazaar street (data/bazaars.curated.json) and the front edges on it
   levels  OSM/Overture floor count when known
 """
 
@@ -159,6 +160,68 @@ def front_edges(poly: Polygon, roads, major) -> tuple[list[int], bool]:
         if major is not None and major.distance(mid) <= FRONT_DIST:
             bazaar = True
     return fronts, bazaar
+
+
+BAZAAR_REACH = 9.0  # m beyond the carriageway edge: shop fronts set back behind footpaths still count
+BAZAAR_ALIGN = 0.8  # |cos| between a front edge and the street, and between its normal and the way to it
+
+
+def tag_bazaars(bld_feats: list, centerlines: list) -> dict[str, int]:
+    """Hand-built bazaar streets (data/bazaars.curated.json): give every building whose
+    street-front edge faces one of them `bazaarId` and `bazaarFront` (those edge indices).
+    An edge belongs to the nearest bazaar whose centerline it faces, parallel and within
+    half the road width + BAZAAR_REACH. src/world/bazaars.ts draws those fronts."""
+    path = ROOT / "data/bazaars.curated.json"
+    if not path.exists():
+        return {}
+    spec = json.loads(path.read_text(encoding="utf-8"))["bazaars"]
+    lines: list[tuple[str, LineString, float]] = []
+    for b in spec:
+        names, ways = set(b.get("names", [])), set(b.get("ways", []))
+        for f in centerlines:
+            p = f["properties"]
+            if p.get("name") in names or p["id"] in ways:
+                for ln in to_polys_lines(shape(f["geometry"])):
+                    lines.append((b["id"], ln, float(p.get("width", 10)) / 2))
+    if not lines:
+        return {}
+    tree = shapely.STRtree([ln for _, ln, _ in lines])
+    counts: dict[str, int] = {}
+    for f in bld_feats:
+        pr = f["properties"]
+        if not pr.get("front"):
+            continue
+        ring = f["geometry"]["coordinates"][0]
+        best_by_edge: dict[int, tuple[float, str]] = {}
+        for i in pr["front"]:
+            (x1, y1), (x2, y2) = ring[i], ring[i + 1]
+            length = math.hypot(x2 - x1, y2 - y1)
+            ux, uy = (x2 - x1) / length, (y2 - y1) / length
+            nx, ny = uy, -ux
+            mid = Point((x1 + x2) / 2, (y1 + y2) / 2)
+            for j in tree.query(mid.buffer(25.0)):
+                bid, ln, hw = lines[j]
+                d = ln.distance(mid)
+                if d > hw + BAZAAR_REACH or d < 1e-6:
+                    continue
+                q = ln.interpolate(ln.project(mid))
+                vx, vy = (q.x - mid.x) / d, (q.y - mid.y) / d
+                if vx * nx + vy * ny < BAZAAR_ALIGN:
+                    continue  # the street is not in front of this edge
+                if i not in best_by_edge or d < best_by_edge[i][0]:
+                    best_by_edge[i] = (d, bid)
+        if not best_by_edge:
+            continue
+        # The building's bazaar = the one with the most frontage; only its edges are drawn as such.
+        length_by: dict[str, float] = {}
+        for i, (_, bid) in best_by_edge.items():
+            (x1, y1), (x2, y2) = ring[i], ring[i + 1]
+            length_by[bid] = length_by.get(bid, 0.0) + math.hypot(x2 - x1, y2 - y1)
+        bid = max(sorted(length_by), key=lambda k: length_by[k])
+        pr["bazaarId"] = bid
+        pr["bazaarFront"] = sorted(i for i, (_, b) in best_by_edge.items() if b == bid)
+        counts[bid] = counts.get(bid, 0) + 1
+    return counts
 
 
 def cut_lots(strip: Polygon, line: LineString, reach: float, rng: random.Random) -> list[Polygon]:
@@ -1068,6 +1131,7 @@ def main() -> None:
             props["bazaar"] = True
         bld_feats.append({"type": "Feature", "geometry": mapping(poly), "properties": props})
     print(f"  fronts: {len(bld_feats)} buildings ({time.time() - t0:.1f}s)")
+    print(f"  bazaar streets: {tag_bazaars(bld_feats, centerlines)} buildings tagged")
 
     # Kerbs: the outline of the merged road network (not each overlapping road piece).
     kerb = roads.boundary.intersection(clip.buffer(-0.5))
