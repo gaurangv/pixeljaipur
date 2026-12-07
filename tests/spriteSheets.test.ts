@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { CLOTH, MODELS, PAINT } from '../src/actors/render';
+import { CLOTH, OUTFITS, PAINT, spriteModel } from '../src/actors/render';
 import type { VehicleKind } from '../src/actors/sim';
 import { cameraBasis } from '../src/render/camera';
 import {
@@ -8,19 +8,22 @@ import {
   GRID_DEG,
   HEADINGS,
   PAINT_COUNT,
+  PERSON_LOOKS,
   SHEET_PX,
   SHEETS,
   headingDeg,
   headingIndex,
   headingOffsetDeg,
   nearestAvailable,
+  outfitCategory,
+  personLookFor,
   sheetPxToScreen,
   variantFor,
 } from '../src/paint/spriteSheets';
 import { depthPull, footprintHalf, headingTable } from '../src/paint/paintedActors';
 
 const dir = (deg: number): [number, number] => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
-const KINDS = Object.keys(HEADINGS) as VehicleKind[];
+const KINDS = Object.keys(PAINT_COUNT) as VehicleKind[];
 
 describe('headings', () => {
   it('put the street grid exactly on a heading (16 and 32)', () => {
@@ -68,11 +71,11 @@ describe('headings', () => {
 });
 
 describe('sheets', () => {
-  it('has 20 sheets with unique ids, cells inside the 1024 px sheet, anchors on cell centres', () => {
-    expect(SHEETS).toHaveLength(20);
+  it('has 30 sheets with unique ids, cells inside the 1024 px sheet, anchors on cell centres', () => {
+    expect(SHEETS).toHaveLength(30);
     expect(new Set(SHEETS.map((s) => s.id)).size).toBe(SHEETS.length);
     for (const s of SHEETS) {
-      expect(s.cells).toHaveLength(16);
+      expect(s.cells).toHaveLength(s.n === 8 ? 8 : 16);
       for (const c of s.cells) {
         expect(c.x).toBeGreaterThanOrEqual(0);
         expect(c.y).toBeGreaterThanOrEqual(0);
@@ -82,8 +85,23 @@ describe('sheets', () => {
         expect(Number.isInteger(c.ax) && Number.isInteger(c.ay)).toBe(true);
       }
       const rects = new Set(s.cells.map((c) => `${c.x},${c.y}`));
-      expect(rects.size).toBe(16);
+      expect(rects.size).toBe(s.cells.length);
     }
+  });
+
+  it('gives people 8 outfit sheets and pigeons 2 pose sheets, 8 headings each, in the top two rows', () => {
+    const people = SHEETS.filter((s) => s.kind === 'person');
+    expect(people.map((s) => s.id)).toEqual(Array.from({ length: 8 }, (_, i) => `person-${i}`));
+    expect(people.map((s) => s.look)).toEqual(PERSON_LOOKS.map((l) => l.outfit));
+    expect(SHEETS.filter((s) => s.kind === 'pigeon').map((s) => [s.id, s.pose])).toEqual([['pigeon-s', 's'], ['pigeon-f', 'f']]);
+    for (const s of [...people, ...SHEETS.filter((s) => s.kind === 'pigeon')]) {
+      expect(s.n).toBe(8);
+      expect(s.cells.map((c) => c.k)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+      for (const c of s.cells) expect(c.y).toBeLessThan(2 * CELL_PX);
+    }
+    // 8 headings, 45° apart; the street grid still falls on one
+    expect(headingOffsetDeg(8)).toBeCloseTo(31.5);
+    expect(headingDeg(8, headingIndex(8, ...dir(GRID_DEG)))).toBeCloseTo(GRID_DEG);
   });
 
   it('covers every heading of every variant exactly once (32-heading kinds over two sheets)', () => {
@@ -104,7 +122,7 @@ describe('sheets', () => {
         // offset of the ground point from the cell centre, px (x right, y down)
         const ox = c.ax - (c.x + CELL_PX / 2), oy = c.ay - (c.y + CELL_PX / 2);
         let ext = 0;
-        for (const [along, lat, y0, len, h, w] of MODELS[s.kind])
+        for (const [along, lat, y0, len, h, w] of spriteModel(s))
           for (const da of [-len / 2, len / 2])
             for (const dl of [-w / 2, w / 2])
               for (const y of [y0, y0 + h]) {
@@ -156,6 +174,44 @@ describe('variants', () => {
   });
 });
 
+describe('people and pigeons', () => {
+  it('picks 8 outfits spread across saris, kurtas, shirt and trousers, and turbans', () => {
+    const cats = PERSON_LOOKS.map((l) => outfitCategory(OUTFITS[l.outfit]));
+    expect(new Set(cats)).toEqual(new Set(['sari', 'kurta', 'shirt', 'turban']));
+    expect(new Set(PERSON_LOOKS.map((l) => l.outfit)).size).toBe(8);
+    for (const l of PERSON_LOOKS) expect(l.desc.length).toBeGreaterThan(4);
+  });
+
+  it('maps every walker look to the nearest painted outfit of the same dress, deterministically', () => {
+    PERSON_LOOKS.forEach((l, i) => expect(personLookFor(OUTFITS, l.outfit)).toBe(i)); // the painted ones map to themselves
+    const used = new Set<number>();
+    for (let look = 0; look < OUTFITS.length * 2; look++) {
+      const i = personLookFor(OUTFITS, look);
+      expect(i).toBeGreaterThanOrEqual(0);
+      expect(i).toBeLessThan(8);
+      expect(personLookFor(OUTFITS, look)).toBe(i);
+      expect(outfitCategory(OUTFITS[PERSON_LOOKS[i].outfit])).toBe(outfitCategory(OUTFITS[look % OUTFITS.length]));
+      used.add(i);
+    }
+    expect(used.size).toBe(8);
+    // the rani-pink sari goes to the red sari, the cream kurta to the white one, the rani safa to the red one
+    expect(personLookFor(OUTFITS, 1)).toBe(1);
+    expect(personLookFor(OUTFITS, 9)).toBe(3);
+    expect(personLookFor(OUTFITS, 48)).toBe(7);
+  });
+
+  it('has a sprite model per person / pigeon sheet that matches the kind box', () => {
+    const p = spriteModel({ kind: 'person', look: 0 });
+    expect(Math.max(...p.map((q) => q[2] + q[4]))).toBeCloseTo(1.73);
+    expect(p.every((q) => q[6] === OUTFITS[0][0])).toBe(true);
+    for (const pose of ['s', 'f'] as const) {
+      const m = spriteModel({ kind: 'pigeon', pose });
+      expect(Math.max(...m.map((q) => q[2] + q[4]))).toBeLessThanOrEqual(0.45);
+      expect(Math.max(...m.map((q) => Math.abs(q[1]) + q[5] / 2)) * 2).toBeLessThanOrEqual(0.48 + 1e-9);
+    }
+  });
+});
+
 describe('runtime lookup', () => {
   it('fills missing headings from the nearest painted cell', () => {
     const cells = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30].map((k) => ({ variant: 'bus-0', n: 32, k }));
@@ -174,5 +230,7 @@ describe('runtime lookup', () => {
     expect(depthPull(a, b, Math.SQRT1_2, -Math.SQRT1_2)).toBeCloseTo(a * cos30); // driving at the camera
     expect(depthPull(a, b, Math.SQRT1_2, Math.SQRT1_2)).toBeCloseTo(b * cos30); // crossing the view
     expect(footprintHalf('camelCart')[0]).toBeCloseTo(3.475);
+    expect(footprintHalf('person')).toEqual([0.15, 0.23]);
+    expect(footprintHalf('pigeon')[1]).toBeCloseTo(0.24);
   });
 });

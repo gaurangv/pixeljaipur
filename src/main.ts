@@ -18,7 +18,7 @@ import type { PaintView } from './paint/paintMath';
 import { paintStatics } from './paint/staticAsShadow';
 import { PaintedToggle } from './ui/paintedToggle';
 import { sheetById, sheetPxToScreen, OUTFIT_CLOTH, type SheetDef } from './paint/spriteSheets';
-import { CLOTH, modelBoxes, PAINT } from './actors/render';
+import { CLOTH, modelBoxes, PAINT, spriteModel } from './actors/render';
 import { addLighting, setShadowExtent } from './sky/light';
 import { InfoCard } from './ui/infoCard';
 import { Pins } from './ui/pins';
@@ -59,7 +59,7 @@ import type { FootprintCollection } from './world/footprints';
  *   painted 1 = AI-painted city as the base layer (src/paint), rot locked to 0; live actors,
  *           lights and sun shadows on top. paintsrc=controls (dev) shows our own control renders
  *           through the same path (alignment check). Disables itself when no pyramid was bundled.
- *           Moving vehicles and cows become painted sprites when an atlas exists
+ *           Moving vehicles, cows, people and pigeons become painted sprites when an atlas exists
  *           (src/paint/paintedActors.ts; dev: spritesrc=placeholder uses the unpainted control atlas).
  *   sprites <sheet id> (with shot=1): one sprite sheet for scripts/paint/export_sprites.ts: plain
  *           ground, one model per heading at its cell centre (src/paint/spriteSheets.ts), rot 0
@@ -624,7 +624,8 @@ function startSprites(sheet: SheetDef) {
     return { x, y, hx: Math.cos(th), hy: Math.sin(th) };
   });
   const cloth = sheet.outfit ? OUTFIT_CLOTH[sheet.outfit] : CLOTH[0];
-  scene.add(modelBoxes(sheet.kind, PAINT[sheet.kind][sheet.paint], cloth, at));
+  const paint = sheet.kind === 'person' || sheet.kind === 'pigeon' ? 'tyre' : PAINT[sheet.kind][sheet.paint]; // people and pigeons: colours in the model
+  scene.add(modelBoxes(spriteModel(sheet), paint, cloth, at, `sprites:${sheet.kind}`));
 }
 
 async function start() {

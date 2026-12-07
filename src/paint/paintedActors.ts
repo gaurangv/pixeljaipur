@@ -11,14 +11,14 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three';
-import { MODELS, type SpriteSink } from '../actors/render';
-import type { VehicleKind } from '../actors/sim';
-import { headingIndex, nearestAvailable } from './spriteSheets';
+import { PIGEON_MODELS, spriteModel, type SpriteSink } from '../actors/render';
+import { headingIndex, nearestAvailable, type SpriteKind } from './spriteSheets';
 import type { PaintUniforms } from './paintedLayer';
 
 /*
- * Painted actors (?painted=1): moving vehicles and cows drawn as AI-painted sprites from one atlas
- * (scripts/paint/sprite_atlas.ts) instead of box models. People, pigeons and the night lamps stay 3D.
+ * Painted actors (?painted=1): moving vehicles, cows, people and the Hawa Mahal pigeons drawn as
+ * AI-painted sprites from one atlas (scripts/paint/sprite_atlas.ts) instead of box models. The night
+ * lamps stay 3D. Pigeons put their ground point at their height (perch or flight).
  *
  * One InstancedMesh of a shared unit quad (1 draw call). Per instance: the ground point, the atlas
  * rect of the cell for the vehicle's variant and nearest painted heading, its size in metres and
@@ -38,7 +38,7 @@ import type { PaintUniforms } from './paintedLayer';
 export interface AtlasCell {
   sheet: string;
   variant: string;
-  kind: VehicleKind;
+  kind: SpriteKind;
   /** headings of the kind and this cell's heading index */
   n: number;
   k: number;
@@ -68,10 +68,11 @@ const CELL_F = 10;
 const quad = new PlaneGeometry(1, 1);
 
 /** Half length / half width of a kind's model footprint around its ground point (metres). */
-export function footprintHalf(kind: VehicleKind): [number, number] {
+export function footprintHalf(kind: SpriteKind): [number, number] {
   let a = 0;
   let b = 0;
-  for (const [along, lat, , len, , w] of MODELS[kind]) {
+  const parts = kind === 'pigeon' ? [...PIGEON_MODELS.s, ...PIGEON_MODELS.f] : spriteModel({ kind });
+  for (const [along, lat, , len, , w] of parts) {
     a = Math.max(a, Math.abs(along) + len / 2);
     b = Math.max(b, Math.abs(lat) + w / 2);
   }
@@ -192,7 +193,7 @@ export class PaintedActors implements SpriteSink {
     this.count = 0;
   }
 
-  put(variant: string, x: number, y: number, hx: number, hy: number): void {
+  put(variant: string, x: number, y: number, hx: number, hy: number, z = 0): void {
     const t = this.table.get(variant);
     if (!t || this.count >= this.capacity) return;
     const ci = t.cell[headingIndex(t.n, hx, hy)];
@@ -200,7 +201,7 @@ export class PaintedActors implements SpriteSink {
     const o = ci * CELL_F;
     const i = this.count++ * 4;
     this.pos[i] = x;
-    this.pos[i + 1] = 0;
+    this.pos[i + 1] = z;
     this.pos[i + 2] = -y;
     this.pos[i + 3] = depthPull(d[o + 8], d[o + 9], hx, hy);
     this.uv[i] = d[o];
