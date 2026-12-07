@@ -2,7 +2,8 @@
  * Fails if the gzipped initial download (dist/) exceeds the budget. Run after `npm run build`.
  * Streamed city chunks (assets/<cx>_<cy>-<hash>.json, fetched only around the view) and the
  * old single-slice data (only for ?slice=slice1) are reported separately, not budgeted. So are the
- * painted-city pyramid cells (assets/<cx>_<cy>-<hash>.webp, only fetched in ?painted=1).
+ * painted-city pyramid cells (assets/<cx>_<cy>-<hash>.webp, only fetched in ?painted=1) and the painted
+ * sprite atlas (assets/atlas-<hash>.webp, also ?painted=1 only).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 
 const BUDGET_MB = 2;
 const streamed = (name: string) => /^-?\d+_-?\d+-[\w-]+\.json$/.test(name) || /^slice1-[\w-]+\.geojson$/.test(name);
-const painted = (name: string) => /^\d+_\d+-[\w-]+\.webp$/.test(name);
+const painted = (name: string) => /^\d+_\d+-[\w-]+\.webp$/.test(name) || /^atlas-[\w-]+\.webp$/.test(name);
 const t = { initial: [0, 0], streamed: [0, 0], painted: [0, 0] };
 let chunks = 0;
 let cells = 0;
