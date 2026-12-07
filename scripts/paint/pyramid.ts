@@ -10,7 +10,8 @@
  * halving 2x2 cells of level z-1, until the grid fits in one cell.
  *
  * Output (git-ignored), under data/paint/city/<source>/:
- *   pyramid/<z>/<cx>_<cy>.webp, pyramid/manifest.json   (runtime layer)
+ *   pyramid/<z>/<cx>_<cy>.webp, pyramid/manifest.json   (runtime layer; for illustration these go to the
+ *   committed data/paint-pyramid/illustration/ instead, which the app bundles)
  *   seams.json      seam + tone score per neighbour pair, worst first (stitch.ts definitions)
  *   fidelity.json   edge F1 per tile against its control edges; F1 < FLAG_F1 is flagged
  *   mosaic.png      the full stitched mosaic, only when it is small (pilot)
@@ -117,9 +118,11 @@ await page.evaluate(
   { size: SIZE, cap: Math.max(64, 2 * grid.cols + 8) },
 );
 
-const cleanPyramid = resolve(outDir, 'pyramid');
+// The illustration pyramid is committed (the app bundles it); other sources stay git-ignored.
+const pyrDir = source === 'illustration' ? resolve('data/paint-pyramid/illustration') : resolve(outDir, 'pyramid');
+const cleanPyramid = pyrDir;
 rmSync(cleanPyramid, { recursive: true, force: true });
-const cellPath = (z: number, cx: number, cy: number) => resolve(outDir, 'pyramid', String(z), `${cx}_${cy}.webp`);
+const cellPath = (z: number, cx: number, cy: number) => resolve(pyrDir, String(z), `${cx}_${cy}.webp`);
 const save = (path: string, url: string) => {
   mkdirSync(resolve(path, '..'), { recursive: true });
   writeFileSync(path, Buffer.from(url.split(',')[1], 'base64'));
@@ -233,7 +236,7 @@ try {
   const originScreenPx = { x: grid.originPx.x - SIZE / 2, y: grid.originPx.y - SIZE / 2 };
   const [gx, gy] = toGround(originScreenPx.x * MPP, -originScreenPx.y * MPP);
   writeFileSync(
-    resolve(outDir, 'pyramid', 'manifest.json'),
+    resolve(pyrDir, 'manifest.json'),
     JSON.stringify(
       {
         source,

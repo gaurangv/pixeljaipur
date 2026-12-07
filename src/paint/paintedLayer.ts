@@ -17,7 +17,7 @@ import { pickLevel, visibleCells, type CellPlacement, type PaintManifest, type P
 /*
  * Painted city base layer (`?painted=1`, rot 0 only).
  *
- * The AI-painted pyramid (scripts/paint/pyramid.ts, git-ignored under data/paint/city/) is
+ * The AI-painted pyramid (scripts/paint/pyramid.ts, committed under data/paint-pyramid/illustration/) is
  * composited on a 2D canvas exactly the size of the low-res render target, cell by cell, at the
  * texel-snapped view. That canvas is ONE texture:
  *   - an underlay quad draws it first in the low-res pass (1 draw call), so it pans and snaps
@@ -30,11 +30,11 @@ import { pickLevel, visibleCells, type CellPlacement, type PaintManifest, type P
 type Urls = Record<string, string>;
 
 // Only the painting is bundled (a glob emits every file it matches, even unused ones).
-const PREFIX = '../../data/paint/city/illustration/pyramid/';
-const manifest = Object.values(import.meta.glob('../../data/paint/city/illustration/pyramid/manifest.json', { import: 'default', eager: true }))[0] as
+const PREFIX = '../../data/paint-pyramid/illustration/';
+const manifest = Object.values(import.meta.glob('../../data/paint-pyramid/illustration/manifest.json', { import: 'default', eager: true }))[0] as
   | PaintManifest
   | undefined;
-const cellUrls = import.meta.glob('../../data/paint/city/illustration/pyramid/*/*.webp', { query: '?url&no-inline', import: 'default', eager: true }) as Urls;
+const cellUrls = import.meta.glob('../../data/paint-pyramid/illustration/*/*.webp', { query: '?url&no-inline', import: 'default', eager: true }) as Urls;
 
 /** True when a painted pyramid was bundled (the toggle and ?painted=1 need one). */
 export const hasPainting = () => !!manifest;
@@ -207,7 +207,7 @@ export class PaintedLayer {
 /** The painted layer for `?painted=1` (dev: `?paintsrc=controls`), or null with a console note. */
 export function createPaintedLayer(params: URLSearchParams, onLoad: () => void): PaintedLayer | null {
   if (!manifest) {
-    console.info('[pixeljaipur] painted=1: no painted pyramid in data/paint/city/illustration/pyramid/, showing the 3D city');
+    console.info('[pixeljaipur] painted=1: no painted pyramid in data/paint-pyramid/illustration/, showing the 3D city');
     return null;
   }
   const dev = import.meta.env.DEV ? (params.get('paintsrc') ?? undefined) : undefined;
