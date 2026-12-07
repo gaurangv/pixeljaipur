@@ -3,12 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PixelJaipur</title>
+    <title>PixelJaipur: Jaipur's Pink City in pixels</title>
+    <meta name="description" content="A living isometric pixel diorama of Jaipur's walled Pink City: Hawa Mahal, Badi Chaupar and the bazaars, with real sun, traffic and sound. Built with three.js and open map data." />
+    <meta name="theme-color" content="#8f4c3c" />
+    <link rel="canonical" href="%VITE_SITE_URL%" />
+    <!-- Open Graph / Twitter card (image: public/og.png, made by npm run og) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PixelJaipur" />
+    <meta property="og:title" content="PixelJaipur: Jaipur's Pink City in pixels" />
+    <meta property="og:description" content="A living isometric pixel diorama of Jaipur's walled Pink City. Pan around Hawa Mahal and Badi Chaupar, scrub the time of day, watch the bazaar light up at dusk." />
+    <meta property="og:url" content="%VITE_SITE_URL%" />
+    <meta property="og:image" content="%VITE_SITE_URL%og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Hawa Mahal and its bazaar street as an isometric pixel-art diorama at morning golden hour" />
+    <meta property="og:locale" content="en_IN" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="PixelJaipur: Jaipur's Pink City in pixels" />
+    <meta name="twitter:description" content="A living isometric pixel diorama of Jaipur's walled Pink City, built with three.js and open map data." />
+    <meta name="twitter:image" content="%VITE_SITE_URL%og.png" />
+    <meta name="twitter:image:alt" content="Hawa Mahal and its bazaar street as an isometric pixel-art diorama at morning golden hour" />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <canvas id="scene"></canvas>
+    <canvas id="scene" aria-label="Isometric pixel map of Jaipur's walled city. Drag to pan, pinch or scroll to zoom." role="img"></canvas>
+    <noscript>PixelJaipur needs JavaScript and WebGL to draw the city.</noscript>
     <footer id="credits">
       Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>,
       <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> (incl. Google Open Buildings, Microsoft) · Place info from <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA)

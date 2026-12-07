@@ -12,3 +12,4 @@ data/raw/*.osm.tiles/
 data/raw/walled.*
 data/build/walled.osm.geojson
 data/paint/
+tests/video/

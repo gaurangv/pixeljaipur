@@ -89,6 +89,18 @@ try {
     await page.waitForFunction(() => window.__pjReady === true, null, { timeout: 30_000 });
     await page.screenshot({ path: resolve(outDir, 'desktop-card.png') });
     console.log('saved', resolve(outDir, 'desktop-card.png'));
+    // Launch UI (p4-launch): view buttons + About panel, desktop and phone (ui=1 builds it in shot mode).
+    for (const [p, name, q] of [
+      [page, 'desktop-ui', 'ui=1'],
+      [page, 'desktop-about', 'ui=1&about=1'],
+      [phone, 'phone-ui', 'ui=1'],
+      [phone, 'phone-about', 'ui=1&about=1'],
+    ] as const) {
+      await p.goto(`${base}?shot=1&${q}`);
+      await p.waitForFunction(() => window.__pjReady === true, null, { timeout: 30_000 });
+      await p.screenshot({ path: resolve(outDir, `${name}.png`) });
+      console.log('saved', resolve(outDir, `${name}.png`));
+    }
     await phone.close();
   }
   if (failures.length) {
