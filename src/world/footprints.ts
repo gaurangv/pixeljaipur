@@ -28,6 +28,9 @@ export interface FootprintFeature {
     /** Exterior-ring edge indices that face a street (ring is CCW). */
     front?: number[];
     bazaar?: boolean;
+    /** Hand-built bazaar street (data/bazaars.curated.json id) and its front edges. */
+    bazaarId?: string;
+    bazaarFront?: number[];
   };
 }
 
