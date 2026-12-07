@@ -6,7 +6,7 @@ import { palette, type PaletteKey } from '../render/palette';
 import { WeatherChip } from '../ui/weatherChip';
 import { findSkyLight } from './light';
 import { blendHex, effectiveAltitude, presetWeights, PRESET_KEYS, type PresetKey, sunPosition } from './sunModel';
-import { createRain, patchAwnings, patchGround, wetUniforms, windUniforms, type Rain } from './weatherFx';
+import { createRain, patchAwnings, patchGround, pixelFog, wetUniforms, windUniforms, type Rain } from './weatherFx';
 import {
   OPEN_METEO_URL,
   parseKind,
@@ -89,6 +89,7 @@ export function createWeather(): System {
     engaged = true;
     patchGround(ctx.scene);
     patchAwnings();
+    pixelFog();
     sky = findSkyLight(ctx.scene);
   };
 
@@ -177,8 +178,8 @@ export function createWeather(): System {
       const halfH = (view.size.y * view.mpp) / 2;
       const amount = cur.haze;
       if (amount > 0.005) {
-        const near = 0.3 * amount; // fog share at the bottom of the screen
-        const far = 0.8 * amount; // ... and at the top
+        const near = 0.25 * amount; // fog share at the bottom of the screen
+        const far = 0.7 * amount; // ... and at the top
         const dBottom = 3000 - 0.866 * 2 * halfH;
         const dTop = 3000 + 0.866 * 2 * halfH;
         const tb = unsmooth(near);
@@ -214,7 +215,7 @@ export function createWeather(): System {
         u.uCentre.value.set(view.target.x + forward.x * height * 0.5, 0, view.target.z + forward.z * height * 0.5);
         u.uSize.value.set(span, height, span);
         u.uTime.value = t;
-        u.uLen.value = (view.mpp * (3 + 3 * cur.rain)) / 0.866;
+        u.uLen.value = (view.mpp * (2.5 + 2.5 * cur.rain)) / 0.866;
         u.uSpeed.value = 6 + 90 * view.mpp;
         const dir = windUniforms.uPjWindDir.value;
         const slant = Math.min(0.5, cur.wind * 0.05);
@@ -222,7 +223,7 @@ export function createWeather(): System {
         // Streaks dim with the light: bright lines on a dark night would glow.
         const light = Math.max(0.25, Math.min(1, w.noon + 0.85 * w.golden + 0.5 * w.dusk + 0.22 * w.night));
         u.uColour.value.setHex(palette.rainStreak).multiplyScalar(light);
-        u.uOpacity.value = 0.45 + 0.3 * cur.rain;
+        u.uOpacity.value = 0.4 + 0.3 * cur.rain;
       } else if (rain) {
         rain.setAmount(0);
       }

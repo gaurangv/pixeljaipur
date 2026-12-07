@@ -118,7 +118,7 @@ export function parseKind(s: string | null | undefined): WeatherKind | null {
 
 /** Awning sway at the outer edge (m) for a wind speed; 0 below a light breeze. */
 export function swayAmplitude(wind: number): number {
-  return wind < 2.5 ? 0 : Math.min(0.45, 0.05 * wind);
+  return wind < 2.5 ? 0 : Math.min(0.6, 0.07 * wind);
 }
 
 export const LABELS: Record<WeatherKind, string> = {

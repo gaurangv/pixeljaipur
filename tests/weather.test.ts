@@ -62,7 +62,7 @@ describe('wind and chip', () => {
   it('awnings stay still in a light breeze and cap in a gale', () => {
     expect(swayAmplitude(1)).toBe(0);
     expect(swayAmplitude(4)).toBeGreaterThan(0);
-    expect(swayAmplitude(40)).toBe(0.45);
+    expect(swayAmplitude(40)).toBe(0.6);
   });
   it('labels', () => {
     expect(compass(0)).toBe('N');

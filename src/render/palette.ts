@@ -223,7 +223,7 @@ export const palette = {
   rainDusk: 0x6a6a8c,
   rainNight: 0x22263e,
   rainStreak: 0xd6e2ea, // falling rain lines
-  wetTint: 0x9c968f, // multiplied onto paving when wet (darker, slightly cool)
+  wetTint: 0xaca69e, // multiplied onto paving when wet (darker, slightly cool)
   puddle: 0x5d6a74, // standing water
   puddleSheen: 0xc4d6e0, // sky glint on a puddle
   // --- end Weather (p2-weather) ---

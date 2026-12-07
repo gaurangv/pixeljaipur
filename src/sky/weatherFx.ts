@@ -1,4 +1,5 @@
 import {
+  AdditiveBlending,
   BufferGeometry,
   Color,
   Float32BufferAttribute,
@@ -6,6 +7,7 @@ import {
   InstancedBufferGeometry,
   LineSegments,
   NormalBlending,
+  ShaderChunk,
   ShaderMaterial,
   Vector2,
   Vector3,
@@ -29,7 +31,7 @@ import { mulberry32 } from '../world/rng';
 // ---------------------------------------------------------------------------
 
 /** Streaks in the rain volume (drizzle draws a share of them). */
-export const RAIN_STREAKS = 2600;
+export const RAIN_STREAKS = 1700;
 
 export interface Rain {
   mesh: LineSegments;
@@ -132,7 +134,7 @@ if (uPjWet > 0.0) {
   fq = fq * fq * (3.0 - 2.0 * fq);
   float n = mix(mix(pjHash(i0), pjHash(i0 + vec2(1.0, 0.0)), fq.x),
                 mix(pjHash(i0 + vec2(0.0, 1.0)), pjHash(i0 + vec2(1.0, 1.0)), fq.x), fq.y);
-  float t = 1.0 - 0.2 * uPjWet;
+  float t = 1.0 - 0.3 * uPjWet;
   if (n > t) {
     vec3 col = uPjPuddle;
     // Sky glints: short diagonal stripes, a texel wide.
@@ -147,12 +149,17 @@ if (uPjWet > 0.0) {
 
 const patchedGround = new WeakSet<Material>();
 
-/** Add the wet / puddle shader to every ground dither material under `root` (idempotent). */
+/** Add the wet / puddle shader to every ground dither material under `root`, and keep additive glows out of the fog (idempotent). */
 export function patchGround(root: Object3D): void {
   root.traverse((o) => {
     const mats = (o as { material?: Material | Material[] }).material;
     if (!mats) return;
     for (const m of Array.isArray(mats) ? mats : [mats]) {
+      // Additive light pools would add the fog colour too and glow white: keep them out of the fog.
+      if (m.blending === AdditiveBlending && (m as { fog?: boolean }).fog) {
+        (m as { fog?: boolean }).fog = false;
+        m.needsUpdate = true;
+      }
       if (patchedGround.has(m) || !m.name.startsWith('toon:dither:')) continue;
       patchedGround.add(m);
       const prev = m.onBeforeCompile.bind(m);
@@ -225,4 +232,27 @@ export function patchAwnings(): void {
   };
   m.customProgramCacheKey = () => 'pj-toon-instanced-wind';
   m.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------------------
+// Pixel fog: stepped bands with a 2x2 ordered dither instead of a smooth gradient
+// ---------------------------------------------------------------------------
+
+const FOG_MIX = 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );';
+
+/**
+ * Only the weather turns scene fog on, so this changes nothing else. One render-target texel =
+ * one fragment, so the dither is a crisp pixel checker between bands (like the backdrop bands).
+ */
+export function pixelFog(): void {
+  if (!ShaderChunk.fog_fragment.includes(FOG_MIX)) return;
+  ShaderChunk.fog_fragment = ShaderChunk.fog_fragment.replace(
+    FOG_MIX,
+    `{
+    vec2 pjP = mod(floor(gl_FragCoord.xy), 2.0);
+    float pjB = (pjP.x * 2.0 + pjP.y * 3.0 - pjP.x * pjP.y * 4.0) / 4.0;
+    fogFactor = floor(fogFactor * 12.0 + 0.5) / 12.0; // stepped bands, like the backdrop
+  }
+  ${FOG_MIX}`,
+  );
 }
