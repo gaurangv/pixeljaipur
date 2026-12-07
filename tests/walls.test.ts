@@ -126,7 +126,7 @@ describe('curated wall lines (stretches OSM does not map yet)', () => {
   const gateAt = (p: P2) => gates.find((g) => near(g.at as P2, p));
 
   it('are present, approximate and long enough', () => {
-    expect(lines.length).toBeGreaterThanOrEqual(5);
+    expect(lines.length).toBeGreaterThanOrEqual(9);
     let km = 0;
     for (const l of lines) {
       expect(l.id.startsWith('curated/'), l.id).toBe(true);
@@ -134,7 +134,9 @@ describe('curated wall lines (stretches OSM does not map yet)', () => {
       expect(l.pts.length, l.id).toBeGreaterThanOrEqual(2);
       for (let i = 0; i + 1 < l.pts.length; i++) km += Math.hypot(l.pts[i + 1][0] - l.pts[i][0], l.pts[i + 1][1] - l.pts[i][1]) / 1000;
     }
-    expect(km).toBeGreaterThan(5);
+    // 5.4 km (p3-wall-trace) + 3.2 km (p3-wall2): every gap between the OSM fragments is traced.
+    expect(km).toBeGreaterThan(8.4);
+    expect(km).toBeLessThan(9.0);
   });
 
   it('start and end at a gate centre or on a mapped OSM wall stub', () => {
@@ -145,7 +147,7 @@ describe('curated wall lines (stretches OSM does not map yet)', () => {
     }
   });
 
-  it('run through the south and east gates, along the wall of each', () => {
+  it('run through the gates, along the wall of each', () => {
     const ends = new Map<string, number>();
     for (const l of lines) {
       for (const [p, q] of [[l.pts[0], l.pts[1]], [l.pts[l.pts.length - 1], l.pts[l.pts.length - 2]]] as [P2, P2][]) {
@@ -161,14 +163,37 @@ describe('curated wall lines (stretches OSM does not map yet)', () => {
     }
     // Through-gates are met from both sides, the end gates once.
     expect(Object.fromEntries(ends)).toEqual({
-      'ajmeri-gate': 1, 'new-gate-man-gate': 2, 'ghat-gate': 2, 'suraj-pol': 2, 'zorawar-singh-gate': 1,
+      'ajmeri-gate': 2, 'gangapol': 1, 'new-gate-man-gate': 2, 'ghat-gate': 2, 'suraj-pol': 2, 'zorawar-singh-gate': 2,
     });
+  });
+
+  it('close the circuit: OSM fragments and curated lines chain from gate to gate all the way round', () => {
+    // Union-find over line pieces and gates. Pieces join when an end meets another piece (any
+    // vertex within 0.5 m, or another way's end within 10 m: OSM leaves a few small gaps), when
+    // they are clipped parts of one OSM way (the way runs outside the slice there: the hill walls
+    // north of Chandpol and the north arc), and when an end lies in a gate's plot (wing walls).
+    const all = [...placement.data.lines.filter((l) => l.id.startsWith('way/')), ...lines] as { id: string; pts: P2[] }[];
+    const parent = new Map<string, string>();
+    const find = (k: string): string => { while (parent.get(k) !== k) k = parent.get(k)!; return k; };
+    const join = (a: string, b: string) => { parent.set(find(a), find(b)); };
+    for (const l of all) parent.set(l.id, l.id); // same id = same way: clipped pieces share a node
+    for (const g of gates) parent.set(g.id, g.id);
+    const ends = all.flatMap((l) => [[l.id, l.pts[0]], [l.id, l.pts[l.pts.length - 1]]] as [string, P2][]);
+    for (const [k, p] of ends) {
+      for (const l of all) if (l.pts.some((q) => near(p, q))) join(k, l.id);
+      for (const [k2, q] of ends) if (near(p, q, 10)) join(k, k2);
+      for (const g of gates) if (Math.hypot(p[0] - g.at[0], p[1] - g.at[1]) <= 30) join(k, g.id);
+    }
+    const root = find(gates[0].id);
+    for (const g of gates) expect(find(g.id), `${g.id} not connected to ${gates[0].id}`).toBe(root);
+    // ...and every curated line is part of that one circuit.
+    for (const l of lines) expect(find(l.id), l.id).toBe(root);
   });
 
   it('reach the wing walls of each gate once cut (no gap)', () => {
     const L = layoutWalls({ data: { lines: [...placement.data.lines.filter((l) => l.id.startsWith('way/')), ...lines], gates } });
     const lineSegs = L.segs.slice(0, L.segs.length - L.wings);
-    for (const g of L.gates.filter((x) => ['ajmeri-gate', 'new-gate-man-gate', 'ghat-gate', 'suraj-pol', 'zorawar-singh-gate'].includes(x.id))) {
+    for (const g of L.gates.filter((x) => ['ajmeri-gate', 'new-gate-man-gate', 'ghat-gate', 'suraj-pol', 'zorawar-singh-gate', 'chandpol', 'gangapol'].includes(x.id))) {
       const z = gateZone(g);
       // Some wall segment ends on the gate plot's edge, where the gate's wing wall ends.
       const touching = lineSegs.some((s) => [s.a, s.b].some((p) => Math.hypot(p[0] - g.at[0], p[1] - g.at[1]) <= Math.hypot(z.along, z.across) + 0.5));

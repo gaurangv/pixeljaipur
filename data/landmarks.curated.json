@@ -72,7 +72,11 @@
           {"id": "curated/south-newgate-sanganeri", "pts": [[-594.36, -651.64], [-342.24, -711.63], [-212.59, -746.37]], "approx": true},
           {"id": "curated/south-sanganeri-ghat", "pts": [[-166.95, -804.98], [-106.44, -806.41], [-63.76, -812.15], [107.62, -860.8], [135.27, -865.06], [382.43, -930.08], [506.0, -965.05], [610.35, -990.28]], "approx": true},
           {"id": "curated/east-ghat-surajpol", "pts": [[610.35, -990.28], [680.0, -1012.0], [745.08, -1037.37], [1558.73, -992.51], [1662.0, -782.46], [1734.68, -470.24], [1807.09, -368.8]], "approx": true},
-          {"id": "curated/east-surajpol-zorawar", "pts": [[1807.09, -368.8], [1791.0, -200.0], [1359.85, 695.69], [744.61, 1332.62], [647.04, 1357.33]], "approx": true}
+          {"id": "curated/east-surajpol-zorawar", "pts": [[1807.09, -368.8], [1791.0, -200.0], [1359.85, 695.69], [744.61, 1332.62], [647.04, 1357.33]], "approx": true},
+          {"id": "curated/north-arc-zorawar", "pts": [[329.29, 2180.09], [609.0, 1368.0], [647.04, 1357.33]], "approx": true},
+          {"id": "curated/north-gangapol-west", "pts": [[-244.6, 2243.74], [-168.32, 2220.41]], "approx": true},
+          {"id": "curated/west-hill-chandpol", "pts": [[-1643.27, 1074.22], [-1699.0, 1066.0], [-1717.0, 968.0], [-1709.0, 845.0], [-1711.0, 685.0], [-1704.0, 600.0], [-1707.42, 453.79]], "approx": true},
+          {"id": "curated/west-chandpol-ajmeri", "pts": [[-1722.43, 405.29], [-1731.81, 319.2], [-1762.64, 186.1], [-1765.99, 160.93], [-1728.29, -394.95], [-1454.7, -452.15], [-994.66, -557.3]], "approx": true}
         ]
       },
       "notes": "Wall lines from OSM barrier=city_wall (partly mapped), plus the curated `lines` (approximate, traced along OSM roads by scripts/trace_wall.py, see docs/decisions/p3-wall-trace.md); gates from the boundary anchors, snapped to an OSM city_gate within 80 m and then to the road through them. Gate plots never cover the road itself."

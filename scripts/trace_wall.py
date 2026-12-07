@@ -96,6 +96,48 @@ SECTIONS: list[dict] = [
         ],
         "b": "gate:zorawar-singh-gate",
     },
+    # --- p3-wall2: the last three gaps (docs/decisions/p3-wall2.md) ---
+    {
+        # End of the OSM north arc (way/1180485044, heading SSE) -> Zorawar Singh Gate. No road
+        # runs along it and the street grid crosses it unbroken (the wall is gone or breached
+        # here), so the line keeps the stub's bearing straight down to the gate and enters it
+        # from the WNW, across Amer Road. Least certain of the three.
+        "id": "curated/north-arc-zorawar", "a": "wall:way/1180485044:12",
+        "parts": [{"pts": [[609, 1368]]}],  # 40 m WNW of the gate, along its wall
+        "b": "gate:zorawar-singh-gate",
+    },
+    {
+        # OSM leaves a 60 m hole between the end of way/43251556 and Gangapol (the wall east of
+        # the gate, way/43251557, starts 19 m from it). Close it straight to the gate.
+        "id": "curated/north-gangapol-west", "a": "wall:way/43251556:10",
+        "parts": [], "b": "gate:gangapol",
+    },
+    {
+        # End of the OSM hill wall (way/43250089, heading W at (-1643, 1074)) -> the corner of
+        # the OSM north wing of Chandpol (way/1483840494, vertex 10). Road dead ends from both
+        # sides line up on x = -1704..-1717 between y 600 and 970 (way/932746518, 482153760,
+        # 375492508, 1043326532, 374929925), so the wall turns south there and runs almost due
+        # north-south to the gate.
+        "id": "curated/west-hill-chandpol", "a": "wall:way/43250089:14",
+        "parts": [{"pts": [[-1699, 1066], [-1717, 968], [-1709, 845], [-1711, 685], [-1704, 600]]}],
+        "b": "wall:way/1483840494:10",
+    },
+    {
+        # The south wing of Chandpol (way/1483840495, vertex 0) -> Ajmeri Gate. Topkhane Ka Rasta
+        # leaves the gate at a right angle to Chandpol Bazaar along the inner face of the west
+        # wall; the wall runs 15 m behind it until the road leaves the slice, then along the
+        # slice outline (inset 8 m) to the south-west corner, where the dead ends of the corner
+        # lanes meet. Along the south-west the lane way/28829438 runs 20 m behind Indira Bazaar
+        # (as the wall runs behind Nehru Bazaar further east) and ends 7 m from Ajmeri Gate, so
+        # the wall keeps 6 m south of it (the offset that clears the fewest OSM buildings). The real west wall and corner may lie outside the slice
+        # (Topkhane and the parallel way/28829365 run on south-south-west beyond the clip).
+        "id": "curated/west-chandpol-ajmeri", "a": "wall:way/1483840495:0",
+        "parts": [
+            {"road": ["way/28829302"], "side": "right", "offset": 15.0, "to": [-1765, 161]},
+            {"clip": 8.0, "to": [-1729, -395]},
+            {"road": ["way/28829438"], "side": "right", "offset": 6.0, "to": "gate:ajmeri-gate", "trim": [5.0, 10.0]},
+        ],
+    },
 ]
 
 
