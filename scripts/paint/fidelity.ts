@@ -34,11 +34,12 @@ const baseline = ALL_PATCHES.filter((p) => existsSync(ctrl(p.id, 'colour-noshado
 
 /**
  * Edge P/R/F1 of one image against a control's depth-jump edges (both SIZE x SIZE PNGs). With a
- * coverage mask (white = scene, black = empty backdrop) only pixels inside the mask count.
+ * coverage mask (white = scene, black = empty backdrop) only pixels inside the mask count. With
+ * `rect` (px, y down) only pixels inside it count (one sprite cell of a sheet).
  */
-export async function scoreEdges(page: Page, imgPath: string, edgesPath: string, maskPath?: string) {
+export async function scoreEdges(page: Page, imgPath: string, edgesPath: string, maskPath?: string, rect?: { x: number; y: number; w: number; h: number }) {
   return page.evaluate(
-    async ({ img, edges, mask, size }) => {
+    async ({ img, edges, mask, size, rect }) => {
       const load = (src: string) =>
         new Promise<HTMLImageElement>((ok, err) => {
           const i = new Image();
@@ -56,7 +57,12 @@ export async function scoreEdges(page: Page, imgPath: string, edgesPath: string,
       const n = size * size;
       // Control edges: dark pixels.
       const mk = mask ? await pixels(mask) : null;
-      const inside = (i: number) => !mk || mk[4 * i] >= 128;
+      const inRect = (i: number) => {
+        if (!rect) return true;
+        const x = i % size, y = (i - x) / size;
+        return x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h;
+      };
+      const inside = (i: number) => (!mk || mk[4 * i] >= 128) && inRect(i);
       const ce = await pixels(edges);
       const ctrlE = new Uint8Array(n);
       let ctrlCount = 0;
@@ -100,7 +106,7 @@ export async function scoreEdges(page: Page, imgPath: string, edgesPath: string,
       const f1 = precision + recall ? (2 * precision * recall) / (precision + recall) : 0;
       return { precision, recall, f1 };
     },
-    { img: uri(imgPath), edges: uri(edgesPath), mask: maskPath ? uri(maskPath) : null, size: SIZE },
+    { img: uri(imgPath), edges: uri(edgesPath), mask: maskPath ? uri(maskPath) : null, size: SIZE, rect: rect ?? null },
   );
 }
 
