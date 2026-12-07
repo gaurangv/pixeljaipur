@@ -48,3 +48,20 @@ Stream B: in `?painted=1`, moving vehicles and cows are drawn as AI-painted spri
 
 ## Proposed DECISIONS.md line
 - 2026-12-06 Painted mode draws moving vehicles and cows as FLUX.2-painted sprites (20 sheets of our own box models at 16/32 headings aligned to the -13.5° street grid, one atlas, +1 draw call). People, pigeons and night lights stay 3D, and vehicles without a painted sheet stay boxes.
+
+## People and pigeons (stream W0b, paint-people)
+- **Same pipeline, two more kinds.** `SpriteKind = VehicleKind | 'person' | 'pigeon'`. They use the same sheets, the cell-by-cell painting (`paint.ts --grid sprites --single`), `sprite_cells.ts` split/join, the atlas and the sink, so there is still one atlas and one draw call.
+- **8 headings, 8 cells.** Both kinds get 8 headings, 45° apart. The offset is 31.5°, so the street grid still falls on a heading. Their sheets hold 8 cells in the top two rows of the 1024² sheet. The other half is rendered as plain ground but never cut or painted (80 paint calls in all, not 160).
+  - People are close to symmetric, and pigeons are tiny on screen (about 4 px at level 5), so 16 headings would double the paint bill for nothing visible.
+- **People: 8 outfits.** These are picked from `OUTFITS`: saris in saffron, red and turquoise; a white kurta-pyjama; a white shirt with blue trousers; a mustard shirt with khaki trousers; a saffron safa and a red safa.
+  - Each sheet is `person-<i>` with `look` = its OUTFITS index. `PERSON_LOOKS` holds the painter's words for each one ("Rajasthani person walking, in a red sari").
+  - **Mapping.** A walker's `p.look` (any of the 50 outfits) maps to the nearest painted look *of the same dress*: sari, kurta, turban or shirt (`outfitCategory`). Nearest means the smallest RGB distance over legs, torso and head; ties go to the lower index.
+  - So a rani-pink sari is painted as the red sari, and a green shirt stays a shirt. It is computed once per walker and is deterministic.
+- **Pigeons: 2 poses.** `pigeon-s` has its wings folded and `pigeon-f` has them raised.
+  - These sprite-only box models (`PIGEON_MODELS`) add a small head in front. The 3D bird is a bare box with no visible front, and the painter needs one to match the direction words.
+  - Box dims are 0.68 × 0.48 × 0.45 m (head and raised wings included).
+  - **Runtime.** A bird uses `f` while flying with its wings up (`sin(flap·22) > 0`, the same beat as the 3D wings), and `s` when perched or between beats. If only one pose is in the atlas, that pose is used for both.
+  - **Height.** `SpriteSink.put` takes an optional z: the sprite's ground point is the bird's feet at its height (ledge or flight). The depth pull works as before.
+- **Box fallback per actor.** People whose look has no sprite in the atlas stay boxes. Pigeons stay boxes only when neither pose is in the atlas. Capacity is vehicles + walkers + birds.
+- **Scale.** At FILL 0.75, a person is 0.0092 m/sheet px (0.018 in the atlas) and a pigeon 0.0043 (0.0087). That is far finer than any zoom level, but it gives the painter about 380 px of person per 512 px cell.
+  - The atlas grows by 80 small cells. If size matters once they're painted, use a per-kind atlas scale (see the next point).

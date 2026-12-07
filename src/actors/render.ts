@@ -111,14 +111,16 @@ export function personModel(o: readonly [PaletteKey, PaletteKey, PaletteKey]): P
   ];
 }
 
-/** Pigeon sprite models (painted mode): wings folded like a perched bird, or both raised mid-beat. */
+/** Pigeon sprite models (painted mode): wings folded like a perched bird, or both raised mid-beat; a head in front. */
 export const PIGEON_MODELS: Record<PigeonPose, Part[]> = {
   s: [
     [0, 0, 0, 0.5, 0.3, 0.3, 'pigeon'],
     [-0.06, 0, 0.18, 0.3, 0.07, 0.26, 'pigeonDark'],
+    [0.27, 0, 0.24, 0.14, 0.14, 0.14, 'pigeon'], // head: gives the painter a front
   ],
   f: [
     [0, 0, 0, 0.5, 0.3, 0.3, 'pigeon'],
+    [0.27, 0, 0.24, 0.14, 0.14, 0.14, 'pigeon'],
     [-0.02, 0.19, 0.2, 0.24, 0.22, 0.1, 'pigeonDark'],
     [-0.02, -0.19, 0.2, 0.24, 0.22, 0.1, 'pigeonDark'],
   ],

@@ -38,7 +38,7 @@ export const KIND_DIMS: Record<SpriteKind, [number, number, number]> = {
   camelCart: [6, 1.7, 2.7],
   cow: [1.9, 0.6, 1.6],
   person: [0.3, 0.46, 1.73],
-  pigeon: [0.5, 0.48, 0.45], // both poses: wings folded, and raised (render.ts PIGEON_MODELS)
+  pigeon: [0.68, 0.48, 0.45], // both poses: wings folded, and raised (render.ts PIGEON_MODELS)
 };
 
 /** Share of a cell the largest heading's on-screen box fills (little bare ground left to repaint). */
