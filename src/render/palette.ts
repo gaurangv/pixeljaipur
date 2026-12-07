@@ -199,6 +199,18 @@ export const palette = {
 
   // --- end Temples (p3-temples) ---
 
+  // --- Generator v2 (p3-generator): add generator colours below this line only ---
+  genCourtyard: 0xcdb48c, // haveli courtyard paving
+  genCourtyardPillar: 0xeee3cf, // lime-washed courtyard colonnade
+  genGate: 0x6a3a2e, // haveli gateway: deep shadowed arch
+  genTempleWash: 0xf1e4d0, // shrine fronts: lime wash with a warm cast
+  genShikhara: 0xead6b4, // shrine spire
+  genShikharaShade: 0xc9ad84, // amalaka and plinth bands
+  genSaffron: 0xe8792a, // temple flag
+  genVermilion: 0xc2412d, // shrine door frame (sindoor)
+  genDish: 0xd8d3ca, // satellite dish bowl
+  // --- end Generator v2 (p3-generator) ---
+
   // --- Paint (paint-runtime): painted-mode colours below this line only ---
   paintShadow: 0xa69eb4, // live sun shadow multiplied onto the painting (soft cool grey, ~0.65)
   // Day-cycle grade multiplied onto the (daylight) painting, per sun preset

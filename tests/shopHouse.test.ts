@@ -19,13 +19,16 @@ describe('describeShopHouse', () => {
     expect(new Set(specs).size).toBeGreaterThan(1);
   });
 
-  it('gives bazaar frontages a uniform 3 storeys', () => {
-    for (let i = 0; i < 20; i++) {
+  it('gives bazaar frontages 2-4 storeys, mostly 3 (Generator v2 height rule)', () => {
+    const counts: Record<number, number> = {};
+    for (let i = 0; i < 200; i++) {
       const s = describeShopHouse(rect(`gen/${i}`, { bazaar: true }))!;
-      expect(s.levels).toBe(3);
-      expect(s.height).toBeCloseTo(GROUND_FLOOR_H + 2 * FLOOR_H);
+      counts[s.levels] = (counts[s.levels] ?? 0) + 1;
+      expect(s.height).toBeCloseTo(GROUND_FLOOR_H + (s.levels - 1) * FLOOR_H);
       expect(s.wall).toBe('terracotta');
     }
+    expect(Object.keys(counts).map(Number).sort()).toEqual([2, 3, 4]);
+    expect(counts[3]).toBeGreaterThan(90);
   });
 
   it('makes tiny plots single-storey kiosks without an arcade', () => {
@@ -40,7 +43,7 @@ describe('describeShopHouse', () => {
   });
 
   it('splits a 12 m front into ~3.2 m bays with one jharokha row per upper floor', () => {
-    const s = describeShopHouse(rect('b', { bazaar: true }))!;
+    const s = describeShopHouse(rect('b', { bazaar: true, levels: 3 }))!;
     expect(s.fronts).toHaveLength(1);
     expect(s.fronts[0].bays).toBe(4);
     expect(s.fronts[0].jharokhas).toHaveLength(2);

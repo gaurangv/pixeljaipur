@@ -28,6 +28,8 @@ export interface FootprintFeature {
     /** Exterior-ring edge indices that face a street (ring is CCW). */
     front?: number[];
     bazaar?: boolean;
+    /** OSM place of worship (religion tag, or "yes"): becomes a temple-front (Generator v2). */
+    worship?: string;
   };
 }
 

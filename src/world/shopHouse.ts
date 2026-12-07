@@ -16,7 +16,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { toonVertex } from '../render/materials';
 import { palette, type PaletteKey } from '../render/palette';
 import type { FootprintCollection, FootprintFeature } from './footprints';
+import { blockType, ruleLevels, type BlockType } from './blockTypes';
+import { buildHaveliParts } from './haveli';
 import { at, Batch, buildPooled, unitBox, unitDome } from './instancing';
+import { buildShrines } from './shrine';
 import { poolMesh } from './meshPools';
 import { chance, int, pick, rngFor, type Rng } from './rng';
 
@@ -78,20 +81,18 @@ export interface ShopHouseSpec {
   fronts: FrontSpec[];
   sides: SideSpec[];
   chhatri: Pt | null;
+  /** Generator v2 block type (blockTypes.ts). */
+  type: BlockType;
+  /** Haveli courtyard (clockwise hole ring, also the last entry of `rings`), else null. */
+  courtyard: Pt[] | null;
+  /** Temples: the OSM religion tag ("yes" if untagged); undefined for rule-picked shrines. */
+  faith?: string;
 }
 
 function ringArea(r: Pt[]): number {
   let a = 0;
   for (let i = 0; i < r.length - 1; i++) a += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1];
   return a / 2;
-}
-
-function pickLevels(f: FootprintFeature, area: number, rng: Rng): number {
-  if (f.properties.levels) return Math.max(1, Math.min(6, Math.round(f.properties.levels)));
-  if (area < KIOSK_AREA) return 1;
-  if (f.properties.bazaar) return 3; // the bazaars have a uniform 3-storey frontage
-  const r = rng();
-  return r < 0.35 ? 2 : r < 0.85 ? 3 : 4;
 }
 
 function pickWall(f: FootprintFeature, rng: Rng): PaletteKey {
@@ -112,8 +113,21 @@ export function describeShopHouse(f: FootprintFeature, worldSeed = 1): ShopHouse
   if (!outer || outer.length < 4) return null;
   const area = Math.abs(ringArea(outer));
   const rng = rngFor(f.properties.id, worldSeed);
+  // v1 drew the storey count here; keep that draw so the later choices (and the street's look) stay put.
+  if (!f.properties.levels && area >= KIOSK_AREA && !f.properties.bazaar) rng();
 
-  const levels = pickLevels(f, area, rng);
+  const block = {
+    id: f.properties.id,
+    ring: outer,
+    holes: rings.length - 1,
+    area,
+    levels: f.properties.levels,
+    bazaar: f.properties.bazaar,
+    fronts: f.properties.front?.length ?? 0,
+    worship: f.properties.worship,
+  };
+  const { type, courtyard } = area < KIOSK_AREA ? { type: 'kiosk' as const, courtyard: null } : blockType(block, worldSeed);
+  const levels = ruleLevels(block, type, worldSeed);
   const height = GROUND_FLOOR_H + FLOOR_H * (levels - 1);
   const wall = pickWall(f, rng);
 
@@ -171,7 +185,13 @@ export function describeShopHouse(f: FootprintFeature, worldSeed = 1): ShopHouse
       sides.push({ edge, a, b, windows: Math.max(1, Math.floor(len / SIDE_BAY)), pipe: chance(rng, 0.25) });
     }
   }
-  return { id: f.properties.id, rings, levels, height, wall, shade, fronts, sides, chhatri };
+  if (type === 'haveli' && !f.properties.bazaar) for (const fr of fronts) fr.arcade = false; // residential: a gate, no shops
+  if (type === 'temple') {
+    // A shrine front: lime-washed, an open doorway instead of a shop arcade (shrine.ts adds the rest).
+    for (const fr of fronts) fr.arcade = false;
+    return { id: f.properties.id, rings, levels, height, wall: 'limeWhite', shade: 'genTempleWash', fronts, sides, chhatri: null, type, courtyard, faith: f.properties.worship };
+  }
+  return { id: f.properties.id, rings: courtyard ? [...rings, courtyard] : rings, levels, height, wall, shade, fronts, sides, chhatri, type, courtyard };
 }
 
 // ---------------------------------------------------------------------------
@@ -337,6 +357,11 @@ export function buildShopHouses(
 
   const group = new Group();
   group.name = 'shopHouses';
+  // Generator v2 parts (courtyard arcades, haveli gates, shrine spires); they pool like the rest.
+  if (!far) {
+    for (const m of buildHaveliParts(specs)) group.add(m);
+    for (const m of buildShrines(specs, worldSeed)) group.add(m);
+  }
   // All walls in ONE draw call: colour comes from the baked vertex colours.
   const merged = walls.length ? mergeGeometries(walls) : null;
   walls.forEach((g) => g.dispose());
