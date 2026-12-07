@@ -61,7 +61,7 @@ After the deploy, paste the URL into https://www.opengraph.xyz/ (or the X / Link
 
 ### 6. The dusk video
 
-`npm run video` renders 30 s at 30 fps on the real GPU (about 2–3 minutes) to `tests/video/dusk.mp4` (H.264, about 15–25 MB, so it's git-ignored; don't commit it). Upload that file to X, Instagram, Mastodon or LinkedIn. Suggested post:
+`npm run video` renders 30 s at 30 fps on the real GPU (about 2–3 minutes) to `tests/video/dusk.mp4` (H.264, about 7 MB; the folder is git-ignored). Upload that file to X, Instagram, Mastodon or LinkedIn. Suggested post:
 
 > PixelJaipur: Jaipur's walled Pink City as a living pixel diorama. The sun sets over Badi Chaupar, the bazaar lamps come on one by one, and autos, rickshaws and cows keep moving. Built with three.js and OpenStreetMap. Pan around: https://pixeljaipur.com
 
