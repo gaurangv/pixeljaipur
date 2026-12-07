@@ -44,6 +44,17 @@ const EARS: number[][] = [
   [8, 6, 2, 4],
 ];
 
+/** Two beamed quavers. */
+const NOTE: number[][] = [
+  [4, 1, 6, 1],
+  [4, 2, 1, 6],
+  [9, 2, 1, 6],
+  [2, 7, 3, 2],
+  [3, 9, 1, 1],
+  [7, 7, 3, 2],
+  [8, 9, 1, 1],
+];
+
 function icon(groups: Array<{ cls: string; rects: number[][] }>): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 12 12');
@@ -73,13 +84,17 @@ export interface SoundUiHandlers {
   onSound(on: boolean): void;
   /** Listen mode changed. */
   onListen?(on: boolean): void;
+  /** User toggled music (inside the click gesture). Without it, no Music button is shown. */
+  onMusic?(on: boolean): void;
 }
 
 export class SoundUi {
   readonly root: HTMLDivElement;
   private readonly soundBtn: HTMLButtonElement;
   private readonly listenBtn: HTMLButtonElement;
+  private readonly musicBtn: HTMLButtonElement | null = null;
   private soundOn = false;
+  private musicOn = false;
   private listening = false;
   private readonly onKey: (e: KeyboardEvent) => void;
 
@@ -87,6 +102,7 @@ export class SoundUi {
     parent: HTMLElement,
     private readonly h: SoundUiHandlers,
     initialOn: boolean,
+    initialMusic = false,
   ) {
     const root = (this.root = document.createElement('div'));
     root.className = 'pj-sound';
@@ -116,6 +132,14 @@ export class SoundUi {
     listen.addEventListener('click', () => this.setListen(!this.listening));
 
     root.append(sound, listen);
+    if (h.onMusic) {
+      const music = (this.musicBtn = document.createElement('button'));
+      music.type = 'button';
+      music.className = 'pj-sound__btn pj-sound__music';
+      music.appendChild(icon([{ cls: 'pj-sound__note', rects: NOTE }]));
+      music.addEventListener('click', () => this.setMusic(!this.musicOn, true));
+      root.append(music);
+    }
     parent.appendChild(root);
 
     this.onKey = (e) => {
@@ -127,6 +151,21 @@ export class SoundUi {
     window.addEventListener('keydown', this.onKey);
     this.setSound(initialOn, false);
     this.setListen(false);
+    this.setMusic(initialMusic, false);
+  }
+
+  setMusic(on: boolean, fromUser: boolean): void {
+    this.musicOn = on;
+    const b = this.musicBtn;
+    if (b) {
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', on ? 'Music on (click to stop)' : 'Music off (click to play quiet music)');
+      b.title = on ? 'Stop music' : 'Play quiet music';
+    }
+    if (!fromUser) return;
+    // Music needs sound: turning it on also turns sound on (this click is the user gesture).
+    if (on && !this.soundOn) this.setSound(true, true);
+    this.h.onMusic?.(on);
   }
 
   get isOn(): boolean {

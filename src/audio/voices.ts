@@ -485,22 +485,105 @@ export const ONE_SHOTS: Record<OneShotKind, OneShot> = { horn, flutter, aarti };
 // ---------------------------------------------------------------------------------------------
 // Recordings
 
+const bufferCache = new WeakMap<BaseAudioContext, Map<string, Promise<AudioBuffer>>>();
+
+/** Fetch + decode a file once per context (shared by every voice and one-shot that uses it). */
+export function loadBuffer(ac: BaseAudioContext, url: string): Promise<AudioBuffer> {
+  let byUrl = bufferCache.get(ac);
+  if (!byUrl) bufferCache.set(ac, (byUrl = new Map()));
+  let p = byUrl.get(url);
+  if (!p) {
+    p = fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.arrayBuffer();
+      })
+      .then((b) => ac.decodeAudioData(b));
+    byUrl.set(url, p);
+  }
+  return p;
+}
+
+/** Decoded takes of one recording, filled in as they arrive (failed ones are skipped). */
+class Takes {
+  readonly bufs: AudioBuffer[] = [];
+  private last = -1;
+  constructor(ac: BaseAudioContext, urls: readonly string[]) {
+    for (const u of urls)
+      loadBuffer(ac, u)
+        .then((b) => void this.bufs.push(b))
+        .catch((err) => console.warn('[pixeljaipur] sound', u, 'failed', err));
+  }
+  /** A random take, never the same one twice in a row (when there are two or more). */
+  next(rng: Rng): AudioBuffer | null {
+    if (!this.bufs.length) return null;
+    this.last = pickTake(this.bufs.length, rng, this.last);
+    return this.bufs[this.last];
+  }
+}
+
+/** Index of the next take: uniform over n, skipping `last` when n > 1. */
+export function pickTake(n: number, rng: Rng, last: number): number {
+  if (n <= 1) return 0;
+  const i = Math.floor(rng() * (n - 1));
+  return last >= 0 && i >= last ? i + 1 : i;
+}
+
+/** Play a buffer once at `t`, with a slight random pitch so repeats don't sound copied. */
+function playTake(ac: BaseAudioContext, buf: AudioBuffer, dest: AudioNode, t: number, rng: Rng, detune = 0.03): void {
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = 1 + (rng() * 2 - 1) * detune;
+  src.connect(dest);
+  src.start(t);
+  src.onended = () => src.disconnect();
+}
+
+/** A one-shot that can start decoding its files before the first cue. */
+export type RecordedOneShot = OneShot & { preload(ac: BaseAudioContext): void };
+
+/** One-shot from recorded takes; plays `fallback` (the synth) until the takes are decoded. */
+export function bufferOneShot(urls: readonly string[], fallback: OneShot): RecordedOneShot {
+  const perContext = new WeakMap<BaseAudioContext, Takes>();
+  const takes = (ac: BaseAudioContext) => {
+    let t = perContext.get(ac);
+    if (!t) perContext.set(ac, (t = new Takes(ac, urls)));
+    return t;
+  };
+  const shot = ((ac, dest, t, rng) => {
+    const buf = takes(ac).next(rng);
+    if (buf) playTake(ac, buf, dest, t, rng);
+    else fallback(ac, dest, t, rng);
+  }) as RecordedOneShot;
+  shot.preload = (ac) => void takes(ac);
+  return shot;
+}
+
+/** Scheduled zone voice (bells, chai calls, barks) from recorded takes, one every `gap` seconds. */
+export function bufferScheduledVoice(urls: readonly string[], gap: readonly [number, number]): VoiceFactory {
+  return (ac, rng) => {
+    const takes = new Takes(ac, urls);
+    return scheduled(ac, rng, () => range(rng, gap[0], gap[1]), (t, out) => {
+      const buf = takes.next(rng);
+      if (buf) playTake(ac, buf, out, t, rng);
+    });
+  };
+}
+
 /** A looping recording (decoded once, faded in when ready). Swap a synth voice for this. */
 export function bufferVoice(url: string, gain = 1): VoiceFactory {
-  return (ac) => {
+  return (ac, rng) => {
     const output = gainNode(ac, 0);
     let src: AudioBufferSourceNode | null = null;
     let stopped = false;
-    fetch(url)
-      .then((r) => r.arrayBuffer())
-      .then((b) => ac.decodeAudioData(b))
+    loadBuffer(ac, url)
       .then((buf) => {
         if (stopped) return;
         src = ac.createBufferSource();
         src.buffer = buf;
         src.loop = true;
         src.connect(output);
-        src.start(ac.currentTime, Math.random() * buf.duration);
+        src.start(ac.currentTime, rng() * buf.duration); // random offset: zones sharing a file don't phase
         output.gain.setTargetAtTime(gain, ac.currentTime, 0.5);
       })
       .catch((err) => console.warn('[pixeljaipur] sound', url, 'failed', err));
