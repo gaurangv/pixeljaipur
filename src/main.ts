@@ -17,6 +17,9 @@ import { createPaintedLayer, hasPainting } from './paint/paintedLayer';
 import type { PaintView } from './paint/paintMath';
 import { paintStatics } from './paint/staticAsShadow';
 import { PaintedToggle } from './ui/paintedToggle';
+import { About } from './ui/about';
+import { fingerAngle, prefersReducedMotion, twistSteps } from './ui/a11y';
+import { ViewControls } from './ui/controls';
 import { sheetById, sheetPxToScreen, OUTFIT_CLOTH, type SheetDef } from './paint/spriteSheets';
 import { CLOTH, modelBoxes, PAINT } from './actors/render';
 import { addLighting, setShadowExtent } from './sky/light';
@@ -61,6 +64,10 @@ import type { FootprintCollection } from './world/footprints';
  *           through the same path (alignment check). Disables itself when no pyramid was bundled.
  *           Moving vehicles and cows become painted sprites when an atlas exists
  *           (src/paint/paintedActors.ts; dev: spritesrc=placeholder uses the unpainted control atlas).
+ *   ui      1 = with shot=1: also build the launch UI (view buttons, About), for screenshots of it
+ *   film    1 = video frames (scripts/video.ts): canvas only, live systems (traffic moves), no
+ *           render loop; window.__pjFilm.step(dt, x, y) advances world + camera and renders.
+ *           speed=<game s per real s> runs the clock (e.g. through dusk)
  *   sprites <sheet id> (with shot=1): one sprite sheet for scripts/paint/export_sprites.ts: plain
  *           ground, one model per heading at its cell centre (src/paint/spriteSheets.ts), rot 0
  */
@@ -122,6 +129,10 @@ const state = {
   target: new Vector3(num('x') ?? view.x, 0, -(num('y') ?? view.y)),
 };
 const shotMode = params.get('shot') === '1';
+/** `?film=1`: deterministic video frames (scripts/video.ts). Not shot mode: actors move. */
+const filmMode = params.get('film') === '1' && !shotMode;
+/** prefers-reduced-motion: camera jumps instead of easing, no pigeon bursts on click. */
+const reducedMotion = prefersReducedMotion();
 /** `?sprites=<sheet>`: a sprite sheet control image (paint mode with an empty scene). */
 const spriteSheet: SheetDef | null = shotMode ? (sheetById(params.get('sprites') ?? '') ?? null) : null;
 const paintMode = params.get('paint') === '1' || !!spriteSheet;
@@ -144,6 +155,10 @@ const initialPlace = params.get('card') ?? fromHash.place ?? null;
 // the day-cycle system's UI can switch it to running/live. `?t=` and shot mode stay frozen.
 const tParam = params.get('t');
 const clock = new Clock((tParam && parseIST(tParam)) || (shotMode ? parseIST(SHOT_DEFAULT)! : todayAtIST(8)), 'fixed');
+if (filmMode && (num('speed') ?? 0) > 0) {
+  clock.speed = num('speed')!;
+  clock.setMode('running');
+}
 const events = new EventBus();
 const systems = new Systems(registerSystems().filter((s) => !paintMode || s.id === 'daycycle'));
 let ctx: WorldContext | null = null;
@@ -158,11 +173,13 @@ declare global {
     __pjStats?: { calls: number; triangles: number; ms: number; geometries: number };
     /** paint=1: switch the control-image view (0 colour, 1 packed depth, 2 edges) and re-render. */
     __pjPaint?: { view: (mode: 0 | 1 | 2) => void };
+    /** film=1: advance the world by dt seconds, move the camera to (x, y) data metres, render. */
+    __pjFilm?: { step: (dt: number, x?: number, y?: number) => Promise<void> };
   }
 }
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
-const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true, preserveDrawingBuffer: shotMode });
+const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: true, preserveDrawingBuffer: shotMode || filmMode });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
 renderer.info.autoReset = false;
@@ -247,8 +264,8 @@ renderer.shadowMap.autoUpdate = false;
 applyTheme();
 const overlay = document.createElement('div');
 overlay.id = 'pj-overlay';
-if (paintMode) {
-  // Control images: the canvas only (no pins, cards, credits, time control).
+if (paintMode || filmMode) {
+  // Control images / video frames: the canvas only (no pins, cards, credits, time control).
   const st = document.createElement('style');
   st.textContent = 'body > :not(#scene){display:none !important}';
   document.head.appendChild(st);
@@ -289,7 +306,7 @@ let ease: { from: Vector3; to: Vector3; t0: number; ms: number } | null = null;
 function flyTo(x: number, y: number, ms = 400) {
   const to = new Vector3(x, 0, -y);
   clampTarget(to);
-  if (shotMode || ms <= 0) {
+  if (shotMode || ms <= 0 || reducedMotion) {
     state.target.copy(to);
     invalidate();
     return;
@@ -423,10 +440,14 @@ function setZoom(z: number) {
 
 // --- Controls: drag to pan, wheel / pinch for integer zoom, Q/E to rotate ---
 const pointers = new Map<number, { x: number; y: number }>();
-let pinchStart: { dist: number; zoom: number } | null = null;
+let pinchStart: { dist: number; zoom: number; angle: number; rot: number } | null = null;
 const pinchDist = () => {
   const [a, b] = [...pointers.values()];
   return Math.hypot(a.x - b.x, a.y - b.y);
+};
+const pinchAngle = () => {
+  const [a, b] = [...pointers.values()];
+  return fingerAngle(a, b);
 };
 
 let tap: { x: number; y: number; id: number } | null = null; // click vs drag detection
@@ -435,7 +456,7 @@ canvas.addEventListener('pointerdown', (e) => {
   tap = pointers.size === 1 ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
   ease = null;
   canvas.setPointerCapture(e.pointerId);
-  if (pointers.size === 2) pinchStart = { dist: pinchDist(), zoom: fixedMode ? state.zoom : state.level };
+  if (pointers.size === 2) pinchStart = { dist: pinchDist(), zoom: fixedMode ? state.zoom : state.level, angle: pinchAngle(), rot: state.rot };
 });
 const endPointer = (e: PointerEvent) => {
   if (e.type === 'pointerup' && tap && tap.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 4) {
@@ -445,7 +466,7 @@ const endPointer = (e: PointerEvent) => {
     else card.close();
     // Let systems react to clicks on the city (e.g. pigeons take off).
     const ray = screenToRay(e.clientX - rect.left, e.clientY - rect.top, screenView());
-    if (ray.dir.y < 0) {
+    if (ray.dir.y < 0 && !reducedMotion) {
       const k = -ray.origin.y / ray.dir.y;
       events.emit('groundClick', { x: ray.origin.x + ray.dir.x * k, y: -(ray.origin.z + ray.dir.z * k) });
     }
@@ -464,6 +485,12 @@ canvas.addEventListener('pointermove', (e) => {
     // Zoom in whole steps: every 35% change in finger distance is one step.
     const steps = Math.round(Math.log(pinchDist() / pinchStart.dist) / Math.log(1.35));
     setZoom(pinchStart.zoom + steps);
+    // Two-finger twist: one 90° snap rotation per 40° of turn (not in painted mode).
+    const rot = normalizeRot(pinchStart.rot + twistSteps(pinchStart.angle, pinchAngle()));
+    if (!painted && rot !== state.rot) {
+      state.rot = rot;
+      invalidate();
+    }
     return;
   }
   if (pointers.size !== 1) return;
@@ -488,14 +515,18 @@ canvas.addEventListener(
   },
   { passive: false },
 );
+function rotateBy(steps: number) {
+  if (painted) return; // the painting exists at rot 0 only
+  state.rot = normalizeRot(state.rot + steps);
+  invalidate();
+}
 window.addEventListener('keydown', (e) => {
+  // Typing in the search box must not move the city.
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
   if (e.key === '+' || e.key === '=') return zoomBy(1);
   if (e.key === '-' || e.key === '_') return zoomBy(-1);
-  if (painted && 'qQeE'.includes(e.key)) return; // the painting exists at rot 0 only
-  if (e.key === 'q' || e.key === 'Q') state.rot = normalizeRot(state.rot + 1);
-  else if (e.key === 'e' || e.key === 'E') state.rot = normalizeRot(state.rot - 1);
-  else return;
-  invalidate();
+  if (e.key === 'q' || e.key === 'Q') rotateBy(1);
+  else if (e.key === 'e' || e.key === 'E') rotateBy(-1);
 });
 window.addEventListener('resize', () => {
   if (!fixedMode) state.zoom = upscaleNow(state.level);
@@ -582,7 +613,7 @@ async function startCity(index: CityIndex) {
     onUnload: (id, built) => systems.chunk(id, 'unload', built),
   });
   chunks.setDetail(chunkDetail());
-  if (shotMode) await chunks.loadAll(screenView());
+  if (shotMode || filmMode) await chunks.loadAll(screenView());
   else chunks.setView(screenView());
   // Hand-built landmarks: few and always loaded; instanced parts share the city pools.
   addStatic(buildLandmarks(landmarkPlacements, LANDMARKS, (owner, batches) => pools.add(owner, batches)));
@@ -703,6 +734,13 @@ async function start() {
   systems.update(0, clock.now(), ctx);
   if (painted && shotMode) await painted.ready(paintView());
   if (!shotMode && !paintMode && hasPainting()) new PaintedToggle(overlay, !!painted);
+  // Launch UI (p4-launch): zoom/rotate buttons + About panel. `?shot=1&ui=1` builds it for screenshots.
+  if ((!shotMode || params.get('ui') === '1') && !paintMode && !filmMode) {
+    const nav = new ViewControls(overlay, { zoom: (s) => zoomBy(s), rotate: rotateBy, canRotate: !painted });
+    const about = new About(document.body);
+    nav.add(about.button);
+    if (params.get('about') === '1') about.open();
+  }
   sun.shadow.needsUpdate = true;
   renderer.shadowMap.needsUpdate = true;
   if (shotMode) {
@@ -715,6 +753,18 @@ async function start() {
         },
       };
     }
+    window.__pjReady = true;
+  } else if (filmMode) {
+    window.__pjFilm = {
+      step: async (dt, x, y) => {
+        if (x !== undefined && y !== undefined) state.target.set(x, 0, -y);
+        clock.tick(dt);
+        systems.update(dt, clock.now(), ctx!);
+        if (chunks) await chunks.loadAll(screenView());
+        frame();
+      },
+    };
+    frame();
     window.__pjReady = true;
   } else {
     loop();

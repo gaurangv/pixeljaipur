@@ -1,0 +1,248 @@
+/* p4-launch: view buttons, About panel, touch + accessibility pass. Colours: palette CSS variables (src/ui/theme.ts). */
+
+/* The canvas takes every touch gesture itself (pan, pinch, twist): no browser scroll/zoom. */
+#scene {
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  overscroll-behavior: none;
+}
+
+/* ---- Keyboard focus: always visible, on every control (overrides older `outline: none`) ---- */
+body :focus-visible {
+  outline: 3px solid var(--pj-awning-blue) !important;
+  outline-offset: 2px;
+}
+
+/* ---- View buttons ---- */
+.pj-nav {
+  position: absolute;
+  right: 12px;
+  /* above the minimap (180 px + padding at bottom 30 px) */
+  bottom: 236px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+  z-index: 4;
+}
+.pj-nav__btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font: 700 20px/1 ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  color: var(--pj-outline);
+  background: var(--pj-lime-white);
+  border: 2px solid var(--pj-outline);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 var(--pj-outline);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (hover: hover) {
+  .pj-nav__btn:hover {
+    background: var(--pj-marigold);
+  }
+}
+.pj-nav__btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--pj-outline);
+}
+.pj-nav__about {
+  margin-top: 6px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  background: var(--pj-lime-white-shade);
+}
+/* No minimap in the single-slice build or on phones: sit lower. */
+body:not(:has(.pj-minimap)) .pj-nav {
+  bottom: 40px;
+}
+@media (max-width: 600px) {
+  .pj-nav {
+    right: 8px;
+    bottom: auto;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
+
+/* ---- Touch screens: 44 px minimum targets everywhere ---- */
+@media (pointer: coarse) {
+  .pj-nav__btn {
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
+  }
+  .pj-sound__btn {
+    height: 44px !important;
+    min-width: 44px !important;
+  }
+  .pj-time__btn {
+    min-height: 44px;
+  }
+  .pj-time__slider {
+    height: 32px;
+  }
+  .pj-card__close {
+    width: 44px;
+    height: 44px;
+    top: 2px;
+    right: 2px;
+  }
+  .pj-card__title {
+    margin-right: 48px;
+  }
+  .pj-painted-toggle {
+    min-height: 44px;
+  }
+  .pj-search input {
+    min-height: 44px;
+    font-size: 16px; /* no iOS zoom-on-focus */
+  }
+  .pj-search li {
+    min-height: 44px;
+    align-items: center;
+  }
+  /* Pins stay small to read, but get an invisible 44 px hit area. */
+  .pj-pin::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    min-width: 44px;
+    min-height: 44px;
+    width: 100%;
+    height: 100%;
+    transform: translate(-50%, -50%);
+  }
+  #credits a {
+    display: inline-block;
+    padding: 4px 0;
+  }
+}
+/* Phones with touch: the time panel is taller (44 px buttons), so the search box moves down. */
+@media (pointer: coarse) and (max-width: 600px) {
+  .pj-search {
+    top: 140px;
+  }
+}
+
+/* ---- About panel ---- */
+.pj-about {
+  width: min(560px, calc(100% - 24px));
+  max-height: calc(100% - 48px);
+  box-sizing: border-box;
+  margin: auto;
+  padding: 18px 20px 14px;
+  overflow: auto;
+  font: 13px/1.55 ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  color: var(--pj-outline);
+  background: var(--pj-lime-white);
+  border: 3px solid var(--pj-outline);
+  border-radius: 0;
+  box-shadow: 6px 6px 0 var(--pj-outline);
+}
+.pj-about::backdrop {
+  background: color-mix(in srgb, var(--pj-outline) 45%, transparent);
+}
+.pj-about__close {
+  position: sticky;
+  float: right;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  margin: -6px -8px 0 8px;
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--pj-outline);
+  background: var(--pj-lime-white-shade);
+  border: 2px solid var(--pj-outline);
+  cursor: pointer;
+}
+.pj-about__close:hover {
+  background: var(--pj-marigold);
+}
+@media (pointer: coarse) {
+  .pj-about__close {
+    width: 44px;
+    height: 44px;
+  }
+}
+.pj-about__title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--pj-terracotta-deep);
+}
+.pj-about__hi {
+  margin: 2px 0 10px;
+  font-family: 'Nirmala UI', 'Noto Sans Devanagari', 'Mangal', system-ui, sans-serif;
+  color: var(--pj-terracotta-shade);
+}
+.pj-about__lead {
+  margin: 0 0 6px;
+}
+.pj-about__section {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 2px dashed var(--pj-lime-white-shade);
+}
+.pj-about__h {
+  margin: 0 0 4px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--pj-terracotta-deep);
+}
+.pj-about p {
+  margin: 0 0 6px;
+}
+.pj-about ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.pj-about__credits {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.pj-about__credits dt {
+  font-weight: 700;
+}
+.pj-about__credits dd {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .pj-about {
+    padding: 14px 14px 10px;
+    font-size: 12.5px;
+  }
+  .pj-about__credits {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .pj-about__credits dd {
+    margin-bottom: 6px;
+  }
+}
+.pj-about a {
+  color: var(--pj-awning-blue);
+}
+.pj-about__foot {
+  margin-top: 12px !important;
+  font-weight: 700;
+}
+
+/* ---- Reduced motion: no button nudges (camera easing and pigeon bursts are off in main.ts) ---- */
+@media (prefers-reduced-motion: reduce) {
+  .pj-nav__btn:active,
+  .pj-time__btn:active {
+    transform: none;
+  }
+}
