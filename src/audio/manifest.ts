@@ -179,4 +179,9 @@ export function recordedTakes(list: readonly RecordingSpec[] = RECORDINGS): Map<
 }
 
 /** Time-of-day music cues (src/audio/music.ts). Empty until generated: the Music button stays hidden. */
-export const MUSIC_FILES: Partial<Record<'morning' | 'day' | 'evening' | 'night', string>> = {};
+export const MUSIC_FILES: Partial<Record<'morning' | 'day' | 'evening' | 'night', string>> = {
+  morning: 'assets/audio/music-morning.mp3',
+  day: 'assets/audio/music-day.mp3',
+  evening: 'assets/audio/music-evening.mp3',
+  night: 'assets/audio/music-night.mp3',
+};

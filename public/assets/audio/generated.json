@@ -238,5 +238,33 @@
     "influence": 0.4,
     "generated": "2026-12-05",
     "bytes": 48944
+  },
+  "music-morning.mp3": {
+    "kind": "music",
+    "prompt": "Original calm instrumental Indian classical-inspired ambient piece for a city map, soft and unobtrusive, slow tempo, no vocals, no percussion build-ups, gentle and loopable, ends where it began. Early morning: santoor arpeggios over a tanpura drone, fresh and quiet, like a morning raga.",
+    "lengthMs": 90000,
+    "generated": "2026-12-07",
+    "bytes": 1441585
+  },
+  "music-evening.mp3": {
+    "kind": "music",
+    "prompt": "Original calm instrumental Indian classical-inspired ambient piece for a city map, soft and unobtrusive, slow tempo, no vocals, no percussion build-ups, gentle and loopable, ends where it began. Evening: expressive sarangi over a tanpura drone with a gentle swing, golden-hour mood.",
+    "lengthMs": 90000,
+    "generated": "2026-12-07",
+    "bytes": 1441585
+  },
+  "music-night.mp3": {
+    "kind": "music",
+    "prompt": "Original calm instrumental Indian classical-inspired ambient piece for a city map, soft and unobtrusive, slow tempo, no vocals, no percussion build-ups, gentle and loopable, ends where it began. Night: slow bansuri (bamboo flute) phrases over a low drone, spacious and sleepy.",
+    "lengthMs": 90000,
+    "generated": "2026-12-07",
+    "bytes": 1440749
+  },
+  "music-day.mp3": {
+    "kind": "music",
+    "prompt": "Original calm instrumental Indian classical-inspired ambient piece for a city map, soft and unobtrusive, slow tempo, no vocals, no percussion build-ups, gentle and loopable, ends where it began. Daytime: light sitar melody with soft hand-played tabla, warm and unhurried.",
+    "lengthMs": 90000,
+    "generated": "2026-12-07",
+    "bytes": 1441585
   }
 }
