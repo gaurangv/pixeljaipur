@@ -133,6 +133,19 @@ if (spriteSheet) {
 // Painted city (rot 0 only). Created before the first frame; a missing pyramid disables it.
 const painted = params.get('painted') === '1' && !paintMode ? createPaintedLayer(params, () => (dirty = true)) : null;
 if (painted) state.rot = 0;
+/**
+ * Painted mode renders at screen resolution: same ground per CSS px as the level, but 1 texel per
+ * device px (2 on high-DPI screens) instead of the chunky 3 CSS px texel, so the painting (0.165 m/px)
+ * isn't halved and then blown up. Fixed-mode shots (?mpp=&zoom=) keep their own values.
+ */
+function applyPaintedRes() {
+  if (!painted || fixedMode) return;
+  const up = state.zoom;
+  const z = (window.devicePixelRatio || 1) > 1.5 ? 2 : 1;
+  state.mpp = (mppForLevel(state.level) * z) / up;
+  state.zoom = z;
+}
+applyPaintedRes();
 // The painting draws its own outlines; the depth outline would double them (outline=1 forces it).
 const outline = painted ? params.get('outline') === '1' : params.get('outline') !== '0' && !paintMode;
 const seed = Math.round(num('seed') ?? 1);
@@ -406,6 +419,7 @@ function setLevel(level: number) {
   state.level = clampLevel(level);
   state.mpp = mppForLevel(state.level);
   state.zoom = upscaleNow(state.level);
+  applyPaintedRes();
   applyOutline();
   setDitherCell(state.mpp);
   chunks?.setDetail(chunkDetail());
@@ -499,6 +513,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('resize', () => {
   if (!fixedMode) state.zoom = upscaleNow(state.level);
+  applyPaintedRes();
   resize();
   dirty = true;
 });

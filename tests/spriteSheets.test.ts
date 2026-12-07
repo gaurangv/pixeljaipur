@@ -78,7 +78,7 @@ describe('sheets', () => {
         expect(c.y).toBeGreaterThanOrEqual(0);
         expect(c.x + c.w).toBeLessThanOrEqual(SHEET_PX);
         expect(c.y + c.h).toBeLessThanOrEqual(SHEET_PX);
-        expect([c.ax, c.ay]).toEqual([c.x + CELL_PX / 2, c.y + CELL_PX / 2]);
+        expect(c.ax > c.x && c.ax < c.x + CELL_PX && c.ay > c.y && c.ay < c.y + CELL_PX).toBe(true);
         expect(Number.isInteger(c.ax) && Number.isInteger(c.ay)).toBe(true);
       }
       const rects = new Set(s.cells.map((c) => `${c.x},${c.y}`));
@@ -99,9 +99,10 @@ describe('sheets', () => {
   it('fits every model inside its cell with a margin, at every heading', () => {
     const { right, up } = cameraBasis(0);
     for (const s of SHEETS) {
-      const half = (CELL_PX / 2) * s.mpp;
       for (const c of s.cells) {
         const [hx, hy] = dir(c.deg);
+        // offset of the ground point from the cell centre, px (x right, y down)
+        const ox = c.ax - (c.x + CELL_PX / 2), oy = c.ay - (c.y + CELL_PX / 2);
         let ext = 0;
         for (const [along, lat, y0, len, h, w] of MODELS[s.kind])
           for (const da of [-len / 2, len / 2])
@@ -109,9 +110,9 @@ describe('sheets', () => {
               for (const y of [y0, y0 + h]) {
                 const a = along + da, l = lat + dl;
                 const p = new Vector3(hx * a - hy * l, y, -(hy * a + hx * l)); // relative to the ground point
-                ext = Math.max(ext, Math.abs(p.dot(right)), Math.abs(p.dot(up)));
+                ext = Math.max(ext, Math.abs(p.dot(right) / s.mpp + ox), Math.abs(-p.dot(up) / s.mpp + oy));
               }
-        expect(ext, `${s.id} k=${c.k}`).toBeLessThan(half - 8 * s.mpp);
+        expect(ext, `${s.id} k=${c.k}`).toBeLessThan(CELL_PX / 2 - 8);
       }
     }
   });

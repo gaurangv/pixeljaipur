@@ -21,6 +21,7 @@ import { dirname, resolve } from 'node:path';
 import { ALL_PATCHES } from './patches';
 import { cityGrid, pilotTiles } from './grid';
 import { MIN_COVERAGE, paintable, readCoverage } from './coverage';
+import { CELL_IN, cellControl, cellPainted, facingWords } from './sprite_cells';
 import { MODELS, SEEDS, STYLES } from './styles';
 import { SHEETS } from '../../src/paint/spriteSheets';
 import { download, FalError, imageRef, run, type ImageMode } from './fal';
@@ -48,12 +49,6 @@ const CITY_SEED = 5505; // pilot round 2 seed (with CITY_PROMPT_SUFFIX)
 const CITY_PROMPT_SUFFIX =
   ' Keep every building exactly the colour it has in the input: white and cream buildings stay white and cream, pink buildings stay pink. Even exposure across the whole image, no haze, no glow, no bright or faded patches.';
 
-/**
- * Sprite sheets: isolated vehicles and animals. The base prompt's "No people, no vehicles" would
- * fight the content, so it is dropped (riders and cows are the subject here).
- */
-const SPRITE_PROMPT_SUFFIX =
-  ' These are isolated vehicles and animals on plain sand ground: keep each one exactly in its place, size and shape, keep their colours, paint nothing else in the image.';
 
 const root = resolve(sprites ? 'data/paint/sprites' : city ? 'data/paint/city' : 'data/paint/spike');
 interface Job {
@@ -65,10 +60,24 @@ interface Job {
   seed: number;
 }
 let jobs: Job[];
+/** What each sprite sheet shows, for the sprite prompt. */
+const SPRITE_NAMES: Record<string, string> = {
+  auto: 'Indian auto-rickshaw (a small three-wheeled taxi with a green body and a yellow canopy)',
+  eRickshaw: 'Indian electric rickshaw with a canopy, a driver and passengers',
+  cycleRickshaw: 'Indian cycle rickshaw (maroon) with its rider',
+  scooter: 'motor scooter with its rider',
+  bus: 'orange Indian city bus',
+  camelCart: 'camel pulling a wooden cart with a driver',
+  cow: 'Indian cow standing',
+};
 if (sprites) {
+  // Sprites get their own prompt: built on the city prompt, the model painted a city (2026-12-06 test).
   const base = STYLES.find((x) => x.id === CITY_STYLE)!;
-  const prompt = `${base.prompt.replace('No people, no vehicles, no text, no border.', 'No text, no border.')}${CITY_PROMPT_SUFFIX}${SPRITE_PROMPT_SUFFIX}`;
-  const s = { ...base, prompt };
+  const spritePrompt = (kind: string) =>
+    `Repaint this image as a crisp clean vector-like isometric illustration: flat colours with subtle gradients, thin dark outlines, sharp detail. ` +
+    `It is a sprite sheet: a 4 by 4 grid showing the same ${SPRITE_NAMES[kind] ?? kind}, one in each cell, seen from above at an isometric angle and turned to a different direction in each cell, on plain flat sand-coloured ground. ` +
+    `Keep every one exactly in its place, size and outline, and keep its colours exactly as in the input. Keep the ground plain and empty between them. ` +
+    `No buildings, no city, no scenery, no extra objects, no text, no border.`;
   const m = MODELS.find((x) => x.slug === CITY_MODEL)!;
   const ids = opt('tiles');
   const unknown = (ids ?? []).filter((id) => !SHEETS.some((sh) => sh.id === id));
@@ -76,14 +85,41 @@ if (sprites) {
     console.error(`unknown sheet ids: ${unknown.join(' ')}; known: ${SHEETS.map((sh) => sh.id).join(' ')}`);
     process.exit(1);
   }
-  jobs = SHEETS.filter((sh) => !ids || ids.includes(sh.id)).map((sh) => ({
-    s,
-    m,
-    p: { id: sh.id },
-    out: resolve(root, CITY_STYLE, `${sh.id}.png`),
-    control: resolve(root, 'controls', `${sh.id}-colour.png`),
-    seed: CITY_SEED,
-  }));
+  // --single: one cell per call (sprite_cells.ts split first), the direction spelled out.
+  const single = args.includes('--single');
+  const onlyCells = opt('cells')?.map(Number);
+  const singlePrompt = (kind: string, deg: number) =>
+    `Repaint this image as a crisp clean vector-like isometric illustration: flat colours with subtle gradients, thin dark outlines, sharp detail. ` +
+    `It shows one ${SPRITE_NAMES[kind] ?? kind}, seen from above at an isometric angle, on plain flat sand-coloured ground. ` +
+    `Its front points toward the ${facingWords(deg)} of the image. Keep it exactly in its place, size and outline, and keep its colours exactly as in the input. ` +
+    `Keep the ground plain and empty. No buildings, no scenery, no extra objects, no text, no border.`;
+  const m1 = {
+    ...m,
+    cost: 0.006,
+    input: (prompt: string, image: string, seed: number) => ({ ...m.input(prompt, image, seed), image_size: { width: CELL_IN, height: CELL_IN } }),
+  };
+  const picked = SHEETS.filter((sh) => !ids || ids.includes(sh.id));
+  jobs = single
+    ? picked.flatMap((sh) =>
+        sh.cells
+          .filter((c) => !onlyCells || onlyCells.includes(c.k))
+          .map((c) => ({
+            s: { ...base, prompt: singlePrompt(sh.kind, c.deg) },
+            m: m1,
+            p: { id: `${sh.id}-k${c.k}` },
+            out: cellPainted(sh.id, c.k),
+            control: cellControl(sh.id, c.k),
+            seed: CITY_SEED,
+          })),
+      )
+    : picked.map((sh) => ({
+        s: { ...base, prompt: spritePrompt(sh.kind) },
+        m,
+        p: { id: sh.id },
+        out: resolve(root, CITY_STYLE, `${sh.id}.png`),
+        control: resolve(root, 'controls', `${sh.id}-colour.png`),
+        seed: CITY_SEED,
+      }));
   const noControl = jobs.filter((j) => !existsSync(j.control));
   if (noControl.length) {
     console.error(`${noControl.length} sheets have no control yet (${noControl.slice(0, 6).map((j) => j.p.id).join(' ')}): run export_sprites.ts first`);

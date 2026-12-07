@@ -25,12 +25,50 @@ export const CELL_PX = 256;
 export const COLS = SHEET_PX / CELL_PX;
 export const CELLS_PER_SHEET = COLS * COLS;
 
+/** Box size of each kind's model, metres (length along the heading, width, height). */
+export const KIND_DIMS: Record<VehicleKind, [number, number, number]> = {
+  auto: [2.6, 1.35, 1.7],
+  eRickshaw: [2.8, 1.3, 1.8],
+  cycleRickshaw: [2.4, 1.15, 1.7],
+  scooter: [1.7, 0.6, 1.7],
+  bus: [10, 2.5, 2.9],
+  camelCart: [6, 1.7, 2.7],
+  cow: [1.9, 0.6, 1.6],
+};
+
+/** Share of a cell the largest heading's on-screen box fills (little bare ground left to repaint). */
+export const FILL = 0.75;
+
 /**
- * Metres per sheet px. Small kinds: an e-rickshaw (the tallest small kind, 1.8 m roof, 2.8 m long)
- * reaches ~2.35 m up-screen from its ground point, under the cell's 3.07 m half-height. Large kinds:
- * the 10 m bus reaches 5.16 m sideways and 5.09 m up, under 5.76 m.
+ * On-screen box (rot-0 screen metres, x right, y up) of a kind's model at a heading, relative to its
+ * ground point. Rot-0 camera basis (camera.ts cameraBasis(0)): right = (0.7071, 0, -0.7071),
+ * up = (-0.3536, 0.866, -0.3536) in three.js (x east, y up, z = -north).
  */
-export const SPRITE_MPP = { small: 0.024, large: 0.045 } as const;
+export function screenBox(kind: VehicleKind, deg: number): { x0: number; x1: number; y0: number; y1: number } {
+  const [L, W, H] = KIND_DIMS[kind];
+  const hx = Math.cos((deg * Math.PI) / 180), hy = Math.sin((deg * Math.PI) / 180);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const a of [-L / 2, L / 2])
+    for (const l of [-W / 2, W / 2])
+      for (const h of [0, H]) {
+        const x = a * hx - l * hy, y = a * hy + l * hx; // data frame
+        const sx = Math.SQRT1_2 * (x + y);
+        const sy = 0.35355 * (y - x) + 0.86603 * h;
+        x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+      }
+  return { x0, x1, y0, y1 };
+}
+
+/** Metres per sheet px for a kind: its largest on-screen box over all headings fills FILL of a cell. */
+export function kindMpp(kind: VehicleKind): number {
+  const n = HEADINGS[kind];
+  let m = 0;
+  for (let k = 0; k < n; k++) {
+    const b = screenBox(kind, headingDeg(n, k));
+    m = Math.max(m, b.x1 - b.x0, b.y1 - b.y0);
+  }
+  return m / (CELL_PX * FILL);
+}
 
 export const HEADINGS: Record<VehicleKind, 16 | 32> = {
   auto: 16,
@@ -151,7 +189,7 @@ export interface SheetDef {
  */
 export function sheetsFor(v: Variant): SheetDef[] {
   const n = HEADINGS[v.kind];
-  const mpp = n === 32 ? SPRITE_MPP.large : SPRITE_MPP.small;
+  const mpp = kindMpp(v.kind);
   const halves = n / CELLS_PER_SHEET;
   return Array.from({ length: halves }, (_, half) => {
     const cells: SheetCell[] = [];
@@ -159,7 +197,12 @@ export function sheetsFor(v: Variant): SheetDef[] {
       const k = halves === 1 ? c : 2 * c + half;
       const x = (c % COLS) * CELL_PX;
       const y = Math.floor(c / COLS) * CELL_PX;
-      cells.push({ k, deg: headingDeg(n, k), x, y, w: CELL_PX, h: CELL_PX, ax: x + CELL_PX / 2, ay: y + CELL_PX / 2 });
+      // Ground point placed so this heading's on-screen box sits centred in the cell.
+      const deg = headingDeg(n, k);
+      const b = screenBox(v.kind, deg);
+      const ax = x + CELL_PX / 2 - Math.round((b.x0 + b.x1) / 2 / mpp);
+      const ay = y + CELL_PX / 2 + Math.round((b.y0 + b.y1) / 2 / mpp);
+      cells.push({ k, deg, x, y, w: CELL_PX, h: CELL_PX, ax, ay });
     }
     return { id: halves === 1 ? v.id : `${v.id}-h${half}`, kind: v.kind, variant: v.id, paint: v.paint, outfit: v.outfit, n, mpp, cells };
   });
