@@ -6,7 +6,7 @@
  *
  * City grid mode (painted city): crisp illustration on FLUX.2 edit, one seed for every tile.
  *   npx tsx scripts/paint/paint.ts --grid city [--pilot | --tiles r7c11,..] [--limit N]
- *        [--seed-override r3c7=42,..] [--redo r3c7,..] [--yes]
+ *        [--seed-override r3c7=42,..] [--redo r3c7,..] [--prompt-extra "..."] [--yes]
  * Controls come from data/paint/city/controls/ (export_controls.ts --grid city); paintings go to
  * data/paint/city/illustration/<tile>.png (+ .json). --redo repaints cached tiles (overwrites them).
  * Spend is added up in data/paint/city/spend.json.
@@ -91,7 +91,9 @@ if (sprites) {
   }
 } else if (city) {
   const base = STYLES.find((x) => x.id === CITY_STYLE)!;
-  const s = { ...base, prompt: `${base.prompt}${CITY_PROMPT_SUFFIX}` };
+  // --prompt-extra "...": a line added for this run only (e.g. the Talkatora water tiles).
+  const extra = args.includes('--prompt-extra') ? ` ${args[args.indexOf('--prompt-extra') + 1]}` : '';
+  const s = { ...base, prompt: `${base.prompt}${CITY_PROMPT_SUFFIX}${extra}` };
   const m = MODELS.find((x) => x.slug === CITY_MODEL)!;
   const ids = opt('tiles');
   const overrides = Object.fromEntries((opt('seed-override') ?? []).map((kv) => kv.split('=')).map(([k, v]) => [k, +v]));
