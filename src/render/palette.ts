@@ -208,6 +208,26 @@ export const palette = {
   paintTintNight: 0x56609c,
   // --- end Paint (paint-runtime) ---
 
+  // --- Weather (p2-weather): add weather colours below this line only ---
+  // Haze / fog tint per sun preset (scene fog colour; also pulled into the backdrop)
+  hazeNoon: 0xe2c9a2, // dry-season dust: warm sand-beige
+  hazeGolden: 0xe8b48e,
+  hazeDusk: 0x9c7f9c,
+  hazeNight: 0x2c2c50,
+  fogNoon: 0xd8d6cc, // winter morning fog: pale, slightly warm grey
+  fogGolden: 0xe0cbbb,
+  fogDusk: 0x8a86a8,
+  fogNight: 0x34385a,
+  rainNoon: 0xa6aab0, // monsoon overcast: cool slate grey
+  rainGolden: 0xb0a0a0,
+  rainDusk: 0x6a6a8c,
+  rainNight: 0x22263e,
+  rainStreak: 0xd6e2ea, // falling rain lines
+  wetTint: 0x9c968f, // multiplied onto paving when wet (darker, slightly cool)
+  puddle: 0x5d6a74, // standing water
+  puddleSheen: 0xc4d6e0, // sky glint on a puddle
+  // --- end Weather (p2-weather) ---
+
   // Lines
   outline: 0x3a2622, // 1 px depth-edge outline (warm dark brown, never pure black)
 

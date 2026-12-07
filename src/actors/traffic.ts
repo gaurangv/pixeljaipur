@@ -116,6 +116,10 @@ export function createTraffic(): System {
           }
         });
       }
+      ctx.events.on('weather', ({ crowd: share }) => {
+        crowd?.setWeather(share);
+        meshes?.update();
+      });
       meshes.update();
       // debug / scripts: how many actors are out (scripts/travel.ts)
       if (typeof window !== 'undefined') (window as unknown as { __pjActors?: () => object }).__pjActors = () => ({

@@ -1,0 +1,82 @@
+/* Weather line in the time panel (src/ui/weatherChip.ts). Colours: palette CSS variables only. */
+.pj-weather {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 3px 4px 3px 3px;
+  font: 700 11px/1 inherit;
+  font-family: inherit;
+  color: var(--pj-outline);
+  background: transparent;
+  border: 2px dashed var(--pj-lime-white-shade);
+  border-radius: 0;
+  cursor: pointer;
+  text-align: left;
+  pointer-events: auto;
+}
+.pj-weather:hover,
+.pj-weather:focus-visible {
+  border: 2px solid var(--pj-outline);
+  outline: none;
+}
+.pj-weather__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pj-weather__tag {
+  font-size: 9px;
+  text-transform: uppercase;
+  color: var(--pj-terracotta-shade);
+}
+
+/* 12x12 pixel icon: a flat square + a few hard-edged "pixels" via box-shadow per state. */
+.pj-weather__icon {
+  position: relative;
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--pj-outline);
+  box-sizing: border-box;
+  background: var(--pj-hemi-sky-noon);
+}
+.pj-weather__icon::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 4px;
+  height: 4px;
+  background: var(--pj-marigold);
+}
+.pj-weather[data-kind='haze'] .pj-weather__icon { background: var(--pj-haze-noon); }
+.pj-weather[data-kind='haze'] .pj-weather__icon::after { background: var(--pj-key-golden); }
+.pj-weather[data-kind='fog'] .pj-weather__icon { background: var(--pj-fog-noon); }
+.pj-weather[data-kind='fog'] .pj-weather__icon::after {
+  left: 1px; top: 3px; width: 6px; height: 1px;
+  background: var(--pj-lime-white);
+  box-shadow: 0 2px 0 var(--pj-lime-white-shade);
+}
+.pj-weather[data-kind='rain'] .pj-weather__icon,
+.pj-weather[data-kind='drizzle'] .pj-weather__icon { background: var(--pj-rain-noon); }
+.pj-weather[data-kind='rain'] .pj-weather__icon::after,
+.pj-weather[data-kind='drizzle'] .pj-weather__icon::after {
+  left: 1px; top: 1px; width: 1px; height: 2px;
+  background: var(--pj-rain-streak);
+  box-shadow: 3px 2px 0 var(--pj-rain-streak), 5px 0 0 var(--pj-rain-streak), 2px 4px 0 var(--pj-rain-streak);
+}
+.pj-weather[data-kind='drizzle'] .pj-weather__icon::after { box-shadow: 4px 3px 0 var(--pj-rain-streak); }
+
+/* No time panel: own small box bottom-left. */
+.pj-weather--alone {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  width: auto;
+  background: var(--pj-lime-white);
+  border: 3px solid var(--pj-outline);
+}

@@ -58,7 +58,8 @@ export class Crowd {
   ) {
     this.rng = mulberry32(hashString(`crowd:${opts.seed ?? 1}`));
     this.load(walks, opts.busy);
-    this.density = crowdDensity(opts.hours ?? 12);
+    this.hours = opts.hours ?? 12;
+    this.density = crowdDensity(this.hours);
     const cap = opts.cap ?? 400;
     const looks = opts.looks ?? 1;
     // City mode starts with no walks (they stream in with the chunks); walkers wait unplaced.
@@ -212,8 +213,18 @@ export class Crowd {
     this.locate(p);
   }
 
+  /** Share of the crowd the weather lets out (src/sky/weather.ts: rain keeps people in). */
+  private weatherShare = 1;
+  private hours = 12;
+
+  setWeather(share: number): void {
+    this.weatherShare = Math.min(1, Math.max(0, share));
+    this.setHours(this.hours);
+  }
+
   setHours(h: number): void {
-    this.density = crowdDensity(h);
+    this.hours = h;
+    this.density = crowdDensity(h) * this.weatherShare;
     for (const p of this.walkers) p.active = p.walk >= 0 && p.rank < this.density;
   }
 

@@ -15,6 +15,9 @@ import { createTraffic } from '../actors/traffic';
 // --- p2-sound imports ---
 import { soundSystem } from '../audio';
 
+// --- p2-weather imports ---
+import { createWeather } from '../sky/weather';
+
 export function registerSystems(): System[] {
   return [
     // --- p2-daycycle system ---
@@ -25,5 +28,8 @@ export function registerSystems(): System[] {
 
     // --- p2-sound system ---
     soundSystem(),
+
+    // --- p2-weather system ---
+    createWeather(),
   ];
 }
