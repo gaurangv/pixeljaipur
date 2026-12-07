@@ -251,7 +251,7 @@ export function pixelFog(): void {
     `{
     vec2 pjP = mod(floor(gl_FragCoord.xy), 2.0);
     float pjB = (pjP.x * 2.0 + pjP.y * 3.0 - pjP.x * pjP.y * 4.0) / 4.0;
-    fogFactor = floor(fogFactor * 12.0 + 0.5) / 12.0; // stepped bands, like the backdrop
+    fogFactor = floor(fogFactor * 24.0 + 0.5) / 24.0; // stepped bands, like the backdrop
   }
   ${FOG_MIX}`,
   );

@@ -128,3 +128,12 @@ export const LABELS: Record<WeatherKind, string> = {
   rain: 'Monsoon rain',
   fog: 'Fog',
 };
+
+/** One-word labels for the compact chip in the time panel. */
+export const SHORT_LABELS: Record<WeatherKind, string> = {
+  clear: 'Clear',
+  haze: 'Haze',
+  drizzle: 'Drizzle',
+  rain: 'Rain',
+  fog: 'Fog',
+};

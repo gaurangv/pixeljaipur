@@ -1,4 +1,4 @@
-import { LABELS, type WeatherKind, type WeatherState } from '../sky/weatherModel';
+import { LABELS, SHORT_LABELS, type WeatherState } from '../sky/weatherModel';
 import './weatherChip.css';
 
 /** Compass point the wind comes from. */
@@ -13,32 +13,31 @@ export function chipText(s: WeatherState): string {
 }
 
 /**
- * Weather line inside the time-of-day panel (src/ui/timeControl.ts): a pixel icon, the state
- * and the wind. Clicking it tries the other states (live -> clear -> haze -> drizzle -> rain ->
- * fog -> live). Falls back to its own corner box if the time panel isn't there.
+ * Compact weather chip in the header row of the time-of-day panel (src/ui/timeControl.ts),
+ * so the panel keeps its height (the sound buttons sit at a fixed offset above it). A pixel
+ * icon and one word; the tooltip has wind and source. Clicking tries the other states
+ * (live -> clear -> haze -> drizzle -> rain -> fog -> live). Falls back to its own corner box
+ * if the time panel isn't there.
  */
 export class WeatherChip {
   readonly el: HTMLButtonElement;
-  private readonly icon: HTMLElement;
   private readonly text: HTMLElement;
-  private readonly tag: HTMLElement;
 
   constructor(overlay: HTMLElement, onClick: () => void) {
     const el = (this.el = document.createElement('button'));
     el.type = 'button';
     el.className = 'pj-weather';
-    this.icon = document.createElement('span');
-    this.icon.className = 'pj-weather__icon';
-    this.icon.setAttribute('aria-hidden', 'true');
+    const icon = document.createElement('span');
+    icon.className = 'pj-weather__icon';
+    icon.setAttribute('aria-hidden', 'true');
     this.text = document.createElement('span');
     this.text.className = 'pj-weather__text';
-    this.tag = document.createElement('span');
-    this.tag.className = 'pj-weather__tag';
-    el.append(this.icon, this.text, this.tag);
+    el.append(icon, this.text);
     el.addEventListener('click', onClick);
     el.addEventListener('pointerdown', (e) => e.stopPropagation());
-    const panel = overlay.querySelector('.pj-time');
-    if (panel) panel.append(el);
+    const head = overlay.querySelector('.pj-time__head');
+    const day = head?.querySelector('.pj-time__day');
+    if (head && day) head.insertBefore(el, day);
     else {
       el.classList.add('pj-weather--alone');
       overlay.append(el);
@@ -46,17 +45,17 @@ export class WeatherChip {
   }
 
   show(s: WeatherState, live: boolean, loading = false): void {
-    const kind: WeatherKind = s.kind;
-    this.el.dataset.kind = kind;
-    this.text.textContent = loading ? 'Weather…' : chipText(s);
-    this.tag.textContent = live ? (s.source === 'fallback' ? 'offline' : 'live') : 'try';
+    this.el.dataset.kind = s.kind;
+    this.el.dataset.live = String(live);
+    this.text.textContent = loading ? '…' : SHORT_LABELS[s.kind];
     const src = live
       ? s.source === 'fallback'
-        ? 'Live weather unavailable; showing clear.'
-        : 'Live Jaipur weather from Open-Meteo.com (CC BY 4.0).'
-      : 'Preset weather.';
-    this.el.title = `${src} Click to try another.`;
-    this.el.setAttribute('aria-label', `Weather: ${loading ? 'loading' : chipText(s)}${live ? ', live' : ''}. Click to change.`);
+        ? 'live weather unavailable, showing clear'
+        : 'live Jaipur weather from Open-Meteo.com (CC BY 4.0)'
+      : 'preset';
+    const what = loading ? 'Weather loading' : chipText(s);
+    this.el.title = `${what} (${src}). Click to try another.`;
+    this.el.setAttribute('aria-label', `${what}, ${live ? 'live' : 'preset'}. Click to change the weather.`);
   }
 
   dispose(): void {

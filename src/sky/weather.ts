@@ -177,7 +177,8 @@ export function createWeather(): System {
       const view = ctx.screenView();
       const halfH = (view.size.y * view.mpp) / 2;
       const amount = cur.haze;
-      if (amount > 0.005) {
+      // Painted mode: the painting can't be fogged, so fogging only the 3D actors on it would look wrong.
+      if (amount > 0.005 && !ctx.paint) {
         const near = 0.25 * amount; // fog share at the bottom of the screen
         const far = 0.7 * amount; // ... and at the top
         const dBottom = 3000 - 0.866 * 2 * halfH;
