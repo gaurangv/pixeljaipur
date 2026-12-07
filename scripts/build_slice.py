@@ -18,6 +18,7 @@ Building properties written:
   front   indices of exterior-ring edges that face a street (ring is CCW, edge i = p[i] -> p[i+1])
   bazaar  true if a front faces a main bazaar road (primary/secondary/tertiary)
   levels  OSM/Overture floor count when known
+  worship religion tag ("yes" if untagged) of OSM places of worship (src/world/blockTypes.ts makes them shrine fronts)
 """
 
 from __future__ import annotations
@@ -136,6 +137,19 @@ def to_polys(geom) -> list[Polygon]:
 
 def rnd(geom, nd: int = 2):
     return shapely.transform(geom, lambda c: np.round(c, nd))
+
+
+WORSHIP_BUILDINGS = {"temple", "mosque", "church", "shrine", "religious", "gurdwara", "chapel", "cathedral"}
+
+
+def worship_tags(raw_osm: dict) -> dict[str, str]:
+    """OSM id ("way/123") -> religion ("hindu", "muslim", ... or "yes") for buildings that are places of worship."""
+    out = {}
+    for el in raw_osm.get("elements", []):
+        t = el.get("tags") or {}
+        if t.get("amenity") == "place_of_worship" or t.get("building") in WORSHIP_BUILDINGS:
+            out[f"{el['type']}/{el['id']}"] = t.get("religion", "yes")
+    return out
 
 
 def front_edges(poly: Polygon, roads, major) -> tuple[list[int], bool]:
@@ -959,11 +973,14 @@ def main() -> None:
     plot_tree = shapely.STRtree(plots)
 
     # --- buildings: OSM first (minus the landmark plots) ---------------------------
+    worship = worship_tags(raw_osm)
     buildings: list[tuple[Polygon, dict]] = []
     cleared = clipped = 0
     for f in by_kind("building"):
         for i, p in enumerate(to_polys(shape(f["geometry"]))):
             props = {k: v for k, v in f["properties"].items() if k in ("id", "source", "name", "levels")}
+            if props["id"] in worship:
+                props["worship"] = worship[props["id"]]
             if i:
                 props["id"] += f"#{i}"
             hits = [plots[j] for j in plot_tree.query(p) if plots[j].intersects(p)]
