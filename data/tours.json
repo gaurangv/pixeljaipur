@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "tours": [
+    {
+      "id": "pink-city",
+      "title": "The Pink City in 5 stops",
+      "blurb": "Hawa Mahal, the City Palace, Jantar Mantar, Govind Dev Ji and a city gate.",
+      "stops": [
+        {
+          "x": 36.9,
+          "y": 144.2,
+          "level": 3,
+          "rot": 0,
+          "time": "07:50",
+          "place": "hawa-mahal",
+          "title": "Hawa Mahal",
+          "text": [
+            "Maharaja Sawai Pratap Singh built Hawa Mahal, the Palace of Winds, in 1799.",
+            "Its five-storey screen of pink and red sandstone holds 953 small windows, through which the women of the court could watch the bazaar without being seen.",
+            "Behind the famous facade the building is surprisingly thin: it is mostly a screen for looking out."
+          ]
+        },
+        {
+          "x": -330,
+          "y": 285,
+          "level": 1,
+          "rot": 0,
+          "time": "09:30",
+          "place": "city-palace-jaipur",
+          "title": "City Palace",
+          "text": [
+            "Sawai Jai Singh II began the City Palace when he founded Jaipur in 1727, at the centre of his planned grid.",
+            "Its courtyards, gates and halls mix Rajput and Mughal styles, around the seven-storey Chandra Mahal.",
+            "The former royal family still lives in part of the palace; much of the rest is a museum."
+          ]
+        },
+        {
+          "x": -222,
+          "y": 236,
+          "level": 2,
+          "rot": 0,
+          "time": "12:00",
+          "place": "jantar-mantar-jaipur",
+          "title": "Jantar Mantar",
+          "text": [
+            "Jai Singh II built this open-air observatory between 1728 and 1734, the largest of the five he raised in north India.",
+            "Its masonry instruments tell the time, track the sun and stars and predict eclipses; the 27 m Samrat Yantra is one of the largest sundials in the world.",
+            "It has been a UNESCO World Heritage Site since 2010."
+          ]
+        },
+        {
+          "x": -262,
+          "y": 700,
+          "level": 2,
+          "rot": 0,
+          "time": "16:30",
+          "place": "govind-dev-ji-temple",
+          "title": "Govind Dev Ji",
+          "text": [
+            "This temple in the City Palace gardens houses an image of Krishna as Govind Dev Ji, brought from Vrindavan.",
+            "It stands in line with the palace, so the maharaja could see the deity from the Chandra Mahal.",
+            "Several times a day the aarti draws crowds of devotees into its great hall."
+          ]
+        },
+        {
+          "x": -194.8,
+          "y": -768,
+          "level": 3,
+          "rot": 0,
+          "time": "17:45",
+          "place": "sanganeri-gate",
+          "title": "Sanganeri Gate",
+          "text": [
+            "A crenellated wall with gates at the ends of the main streets has enclosed the walled city since its founding in 1727.",
+            "Sanganeri Gate closes the south end of Johari Bazaar and is named for the road to Sanganer, a town known for hand block printing.",
+            "The walls and gates are washed in the same pink as the bazaars inside them."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "badi-chaupar",
+      "title": "A day at Badi Chaupar",
+      "blurb": "One square from dawn to night.",
+      "stops": [
+        {
+          "x": 15,
+          "y": 43,
+          "level": 2,
+          "rot": 0,
+          "time": "06:50",
+          "place": "badi-chaupar",
+          "title": "Dawn",
+          "text": [
+            "Badi Chaupar is the great square where the walled city's main bazaars meet: Johari Bazaar runs south, Tripolia Bazaar west, Ramganj Bazaar east, and the road past Hawa Mahal north.",
+            "Jai Singh II's 1727 plan put open squares like this, called chaupars, at the main crossings of the grid.",
+            "Before sunrise the arcades are still shuttered."
+          ]
+        },
+        {
+          "x": 15,
+          "y": 43,
+          "level": 2,
+          "rot": 0,
+          "time": "08:15",
+          "place": "badi-chaupar",
+          "title": "Morning",
+          "text": [
+            "The low sun lights up the pink fronts, and the shutters go up.",
+            "The bazaars around the square sell jewellery, textiles, bangles and brassware from arcades built to one plan.",
+            "Autos and e-rickshaws start to circle the square."
+          ]
+        },
+        {
+          "x": 15,
+          "y": 43,
+          "level": 2,
+          "rot": 0,
+          "time": "12:30",
+          "place": "badi-chaupar",
+          "title": "Noon",
+          "text": [
+            "At midday the sun stands high even in winter, and shadows shrink to the foot of the walls.",
+            "The covered arcades along the bazaars keep shoppers in the shade.",
+            "Hawa Mahal, a short walk north, looks over the square's traffic."
+          ]
+        },
+        {
+          "x": 15,
+          "y": 43,
+          "level": 2,
+          "rot": 0,
+          "time": "17:50",
+          "place": "badi-chaupar",
+          "title": "Dusk",
+          "text": [
+            "As the sun sets the terracotta wash glows, and the sky behind the city turns rose and violet.",
+            "Street lamps and shop lights come on one by one.",
+            "Evening is the busiest time for the bazaars."
+          ]
+        },
+        {
+          "x": 15,
+          "y": 43,
+          "level": 2,
+          "rot": 0,
+          "time": "20:30",
+          "place": "badi-chaupar",
+          "title": "Night",
+          "text": [
+            "After dark the square is lit by street lamps, shop fronts and the headlights of passing traffic.",
+            "Upstairs windows glow above the arcades, where many families live over their shops.",
+            "Late at night the shutters come down, and the square waits for the morning."
+          ]
+        }
+      ]
+    }
+  ]
+}
