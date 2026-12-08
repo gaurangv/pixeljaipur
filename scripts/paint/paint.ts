@@ -23,7 +23,7 @@ import { cityGrid, pilotTiles } from './grid';
 import { MIN_COVERAGE, paintable, readCoverage } from './coverage';
 import { CELL_IN, cellControl, cellPainted, facingWords } from './sprite_cells';
 import { MODELS, SEEDS, STYLES } from './styles';
-import { SHEETS } from '../../src/paint/spriteSheets';
+import { PERSON_LOOKS, SHEETS, personVariant } from '../../src/paint/spriteSheets';
 import { download, FalError, imageRef, run, type ImageMode } from './fal';
 
 const args = process.argv.slice(2);
@@ -60,7 +60,7 @@ interface Job {
   seed: number;
 }
 let jobs: Job[];
-/** What each sprite sheet shows, for the sprite prompt. */
+/** What each sprite sheet shows, for the sprite prompt: by variant id first, then by kind. */
 const SPRITE_NAMES: Record<string, string> = {
   auto: 'Indian auto-rickshaw (a small three-wheeled taxi with a green body and a yellow canopy)',
   eRickshaw: 'Indian electric rickshaw with a canopy, a driver and passengers',
@@ -69,13 +69,17 @@ const SPRITE_NAMES: Record<string, string> = {
   bus: 'orange Indian city bus',
   camelCart: 'camel pulling a wooden cart with a driver',
   cow: 'Indian cow standing',
+  ...Object.fromEntries(PERSON_LOOKS.map((l, i) => [personVariant(i), `Rajasthani person walking, in ${l.desc}`])),
+  'pigeon-s': 'grey city pigeon standing',
+  'pigeon-f': 'grey city pigeon flying with wings raised',
 };
+const spriteName = (sh: { variant: string; kind: string }) => SPRITE_NAMES[sh.variant] ?? SPRITE_NAMES[sh.kind] ?? sh.kind;
 if (sprites) {
   // Sprites get their own prompt: built on the city prompt, the model painted a city (2026-12-06 test).
   const base = STYLES.find((x) => x.id === CITY_STYLE)!;
-  const spritePrompt = (kind: string) =>
+  const spritePrompt = (name: string) =>
     `Repaint this image as a crisp clean vector-like isometric illustration: flat colours with subtle gradients, thin dark outlines, sharp detail. ` +
-    `It is a sprite sheet: a 4 by 4 grid showing the same ${SPRITE_NAMES[kind] ?? kind}, one in each cell, seen from above at an isometric angle and turned to a different direction in each cell, on plain flat sand-coloured ground. ` +
+    `It is a sprite sheet: a 4 by 4 grid showing the same ${name}, one in each cell, seen from above at an isometric angle and turned to a different direction in each cell, on plain flat sand-coloured ground. ` +
     `Keep every one exactly in its place, size and outline, and keep its colours exactly as in the input. Keep the ground plain and empty between them. ` +
     `No buildings, no city, no scenery, no extra objects, no text, no border.`;
   const m = MODELS.find((x) => x.slug === CITY_MODEL)!;
@@ -88,9 +92,9 @@ if (sprites) {
   // --single: one cell per call (sprite_cells.ts split first), the direction spelled out.
   const single = args.includes('--single');
   const onlyCells = opt('cells')?.map(Number);
-  const singlePrompt = (kind: string, deg: number) =>
+  const singlePrompt = (name: string, deg: number) =>
     `Repaint this image as a crisp clean vector-like isometric illustration: flat colours with subtle gradients, thin dark outlines, sharp detail. ` +
-    `It shows one ${SPRITE_NAMES[kind] ?? kind}, seen from above at an isometric angle, on plain flat sand-coloured ground. ` +
+    `It shows one ${name}, seen from above at an isometric angle, on plain flat sand-coloured ground. ` +
     `Its front points toward the ${facingWords(deg)} of the image. Keep it exactly in its place, size and outline, and keep its colours exactly as in the input. ` +
     `Keep the ground plain and empty. No buildings, no scenery, no extra objects, no text, no border.`;
   const m1 = {
@@ -104,7 +108,7 @@ if (sprites) {
         sh.cells
           .filter((c) => !onlyCells || onlyCells.includes(c.k))
           .map((c) => ({
-            s: { ...base, prompt: singlePrompt(sh.kind, c.deg) },
+            s: { ...base, prompt: singlePrompt(spriteName(sh), c.deg) },
             m: m1,
             p: { id: `${sh.id}-k${c.k}` },
             out: cellPainted(sh.id, c.k),
@@ -113,7 +117,7 @@ if (sprites) {
           })),
       )
     : picked.map((sh) => ({
-        s: { ...base, prompt: spritePrompt(sh.kind) },
+        s: { ...base, prompt: spritePrompt(spriteName(sh)) },
         m,
         p: { id: sh.id },
         out: resolve(root, CITY_STYLE, `${sh.id}.png`),

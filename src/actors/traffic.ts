@@ -94,9 +94,9 @@ export function createTraffic(): System {
       meshes = new ActorMeshes(sim, crowd, flock);
       meshes.setLights(headlightsAt(ctx.clock.now().date));
       for (const m of meshes.meshes) group.add(m);
-      // Painted mode: vehicles and cows with a painted sprite draw as sprites (null: all stay 3D).
+      // Painted mode: vehicles, cows, people and pigeons with a painted sprite draw as sprites (null: all stay 3D).
       if (ctx.paint) {
-        const sprites = await loadPaintedActors(ctx.params, ctx.paint, sim.vehicles.length);
+        const sprites = await loadPaintedActors(ctx.params, ctx.paint, sim.vehicles.length + crowd.walkers.length + (flock?.birds.length ?? 0));
         if (sprites) {
           group.add(sprites.mesh);
           meshes.setSprites(sprites);
