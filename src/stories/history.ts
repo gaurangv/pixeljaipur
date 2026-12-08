@@ -109,3 +109,21 @@ export function historyState(year: number, ids: string[] = Object.keys(LANDMARK_
   for (const id of ids) rise[id] = landmarkRise(id, y);
   return { year: y, wash: washProgress(y), rise };
 }
+
+/**
+ * History from the painted city: the painting is one era (today), so History switches to the
+ * pixel city with the slider open (`history=1`) and remembers to come back (`from=painted`);
+ * closing it returns to the painted city. The view hash is kept both ways.
+ */
+export function historySwitchUrl(href: string, to: 'pixel' | 'painted'): string {
+  const u = new URL(href);
+  if (to === 'pixel') {
+    u.searchParams.delete('painted');
+    u.searchParams.set('history', '1');
+    u.searchParams.set('from', 'painted');
+  } else {
+    u.searchParams.set('painted', '1');
+    for (const k of ['history', 'from', 'year']) u.searchParams.delete(k);
+  }
+  return u.toString();
+}

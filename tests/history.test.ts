@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LANDMARKS } from '../src/landmarks';
 import {
+  historySwitchUrl,
   clampYear,
   eraFor,
   FOUNDED,
@@ -98,5 +99,23 @@ describe('history: params and captions', () => {
     expect(yearCaption(1750)).toMatch(/^1750: .*Isarlat/);
     expect(yearCaption(1880)).toMatch(/Pink City/);
     expect(yearCaption(TODAY)).toMatch(/^Today/);
+  });
+});
+
+describe('history from the painted city', () => {
+  it('switches to the pixel city with the slider open and a way back, keeping the view hash', () => {
+    const u = new URL(historySwitchUrl('https://x.test/pixeljaipur/?painted=1&seed=3#3/0/90/0', 'pixel'));
+    expect(u.searchParams.get('painted')).toBeNull();
+    expect(u.searchParams.get('history')).toBe('1');
+    expect(u.searchParams.get('from')).toBe('painted');
+    expect(u.searchParams.get('seed')).toBe('3');
+    expect(u.hash).toBe('#3/0/90/0');
+  });
+
+  it('returns to the painted city and drops the history params', () => {
+    const u = new URL(historySwitchUrl('https://x.test/?history=1&from=painted&year=1750#3/0/90/0', 'painted'));
+    expect(u.searchParams.get('painted')).toBe('1');
+    for (const k of ['history', 'from', 'year']) expect(u.searchParams.get(k)).toBeNull();
+    expect(u.hash).toBe('#3/0/90/0');
   });
 });

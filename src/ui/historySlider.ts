@@ -17,6 +17,8 @@ export class HistorySlider {
     onClose: () => void,
     /** Screenshot badge: no interactive slider row. */
     compact = false,
+    /** Opened from the painted city: a link back to it. */
+    backToPainted: (() => void) | null = null,
   ) {
     const el = (this.el = mk('section', 'pj-history'));
     el.setAttribute('aria-label', 'History slider');
@@ -32,6 +34,15 @@ export class HistorySlider {
       close.textContent = '×';
       close.setAttribute('aria-label', 'Close history (back to today)');
       close.addEventListener('click', onClose);
+      if (backToPainted) {
+        const back = mk('button', 'pj-history__back') as HTMLButtonElement;
+        back.type = 'button';
+        back.textContent = 'Back to painted city';
+        back.title = 'Return to the AI-painted city (today)';
+        back.addEventListener('click', backToPainted);
+        head.append(back);
+        close.setAttribute('aria-label', 'Close history (back to the painted city)');
+      }
       head.append(close);
     }
     const slider = (this.slider = document.createElement('input'));
