@@ -7,7 +7,8 @@ import { EventBus } from './core/events';
 import { registerSystems } from './core/register';
 import { Systems, type WorldContext } from './core/systems';
 import type { HawaMahalPlacement } from './landmarks/hawaMahal';
-import { LANDMARKS } from './landmarks';
+import { HILL_LANDMARKS, LANDMARKS } from './landmarks';
+import { hillsData } from './hills/data';
 import { buildLandmarks, type LandmarkPlacement } from './landmarks/registry';
 import { cameraBasis, createCamera, normalizeRot, screenToRay, updateCamera, type ScreenView } from './render/camera';
 import { setDitherCell, toon, toonDither } from './render/materials';
@@ -117,6 +118,8 @@ const minimapData = Object.values(import.meta.glob('../data/build/walled/minimap
 let minimap: Minimap | null = null;
 
 const landmarkPlacements = ((cityMode && cityLandmarks) || landmarks).landmarks as unknown as LandmarkPlacement[];
+/** Beyond the walls (p4-hills, city mode): Nahargarh, its walls and Jal Mahal, outside the walled slice. */
+const hills = cityMode && !amberScene ? hillsData : null; // the Amber island scene has its own ground
 /** Landmark plots (outer rings): trees and other filler stay out. */
 const reservedRings = landmarkPlacements.flatMap((l) => l.reserved ?? []);
 const hawa = landmarkPlacements.find((l) => l.id === 'hawaMahal') as HawaMahalPlacement | undefined;
@@ -171,7 +174,9 @@ applyPaintedRes();
 // The painting draws its own outlines; the depth outline would double them (outline=1 forces it).
 const outline = painted ? params.get('outline') === '1' : params.get('outline') !== '0' && !paintMode;
 const seed = Math.round(num('seed') ?? 1);
-const places = amberScene ? AMBER_PLACES : (((cityMode && cityPlaces) || placesData).places as unknown as Place[]);
+const places = amberScene
+  ? AMBER_PLACES
+  : ([...((cityMode && cityPlaces) || placesData).places, ...(hills?.places ?? [])] as unknown as Place[]);
 const placeById = new Map(places.map((p) => [p.id, p]));
 const initialPlace = params.get('card') ?? fromHash.place ?? null;
 
@@ -355,7 +360,14 @@ function openPlace(id: string, opener: HTMLElement | null = null, move = true) {
   if (!p) return;
   card.open(p, opener ?? pins.button(id) ?? null);
   pins.setActive(id);
-  if (move) flyTo(p.anchor[0], p.anchor[1]);
+  if (move) {
+    // Places up on the ridge (p4-hills: `lift` = their ground height) centre on the ground point
+    // behind them along the view ray, so the place itself lands mid-screen.
+    const lift = (p as Place & { lift?: number }).lift ?? 0;
+    const f = cameraBasis(state.rot).forward;
+    const k = lift / -f.y;
+    flyTo(p.anchor[0] + f.x * k, p.anchor[1] - f.z * k);
+  }
   saveView();
 }
 
@@ -595,6 +607,11 @@ const buildMs: number[] = [];
 async function startCity(index: CityIndex) {
   addStatic(buildBase(index.boundary, soil));
   panBounds = bounds(index.boundary);
+  if (hills) {
+    // Pan out to the ridge and the lake (the hills box, less a margin at its edges).
+    const [x0, y0, x1, y1] = hills.box;
+    panBounds = { x0: Math.min(panBounds.x0, x0 + 300), y0: Math.min(panBounds.y0, y0), x1: Math.max(panBounds.x1, x1 - 300), y1: Math.max(panBounds.y1, y1 - 300) };
+  }
   clampTarget(state.target);
   const pools = new InstancePools();
   addStatic(pools.group);
@@ -655,6 +672,7 @@ async function startCity(index: CityIndex) {
   else chunks.setView(screenView());
   // Hand-built landmarks: few and always loaded; instanced parts share the city pools.
   addStatic(buildLandmarks(landmarkPlacements, LANDMARKS, (owner, batches) => pools.add(owner, batches)));
+  if (hills) addStatic(buildLandmarks(hills.landmarks, HILL_LANDMARKS, (owner, batches) => pools.add(owner, batches)));
 }
 
 /** p4-amber: the Amber island (lazy chunk). It lends main's camera, controls and day cycle. */

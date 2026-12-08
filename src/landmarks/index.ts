@@ -20,6 +20,11 @@ import { govindDevJi } from './govindDevJi';
 import { isarlat } from './isarlat';
 import { tripolia } from './tripolia';
 
+// --- p4-hills imports ---
+import { hillWalls } from './hillWalls';
+import { jalMahal } from './jalMahal';
+import { nahargarh } from './nahargarh';
+
 export const LANDMARKS: LandmarkDef[] = [
   hawaMahal,
 
@@ -37,3 +42,10 @@ export const LANDMARKS: LandmarkDef[] = [
   isarlat,
   tripolia,
 ];
+
+/**
+ * p4-hills: landmarks beyond the walls (Nahargarh, its walls on the ridge, Jal Mahal). Their
+ * placements come from data/hills/hills.json (scripts/fetch_hills.py), not the walled slice,
+ * so they are a list of their own; main.ts builds them with the hills placements in city mode.
+ */
+export const HILL_LANDMARKS: LandmarkDef[] = [nahargarh as LandmarkDef, hillWalls as LandmarkDef, jalMahal];

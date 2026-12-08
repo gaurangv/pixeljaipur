@@ -114,11 +114,17 @@ export class PixelPass {
             float t = floor(gl_FragCoord.y / uCanvasH * 8.0) / 7.0;
             gl_FragColor = vec4(mix(uBgBottom, uBgTop, t), 1.0);
           } else if (uOutline > 0.5) {
-            // Outline the near side of a depth jump, so silhouettes get a 1 px edge.
+            // Outline the near side of a depth jump, so silhouettes get a 1 px edge. A jump counts
+            // beyond what the surface's own slope predicts (the depth step on the other side), so
+            // steep hillsides seen at a grazing angle don't fill with outline (p4-hills).
             float d = depthAt(texel);
-            float far = max(max(depthAt(texel + vec2(1.0, 0.0)), depthAt(texel - vec2(1.0, 0.0))),
-                            max(depthAt(texel + vec2(0.0, 1.0)), depthAt(texel - vec2(0.0, 1.0))));
-            if (far - d > uDepthThreshold) gl_FragColor.rgb = uOutlineColour;
+            float l = depthAt(texel - vec2(1.0, 0.0));
+            float r = depthAt(texel + vec2(1.0, 0.0));
+            float b = depthAt(texel - vec2(0.0, 1.0));
+            float t = depthAt(texel + vec2(0.0, 1.0));
+            float jx = max(l, r) - d - max(0.0, d - min(l, r));
+            float jy = max(b, t) - d - max(0.0, d - min(b, t));
+            if (max(jx, jy) > uDepthThreshold) gl_FragColor.rgb = uOutlineColour;
           }
           #include <colorspace_fragment>
         }
