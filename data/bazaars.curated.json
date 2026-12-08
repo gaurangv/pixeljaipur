@@ -1,0 +1,58 @@
+{
+  "_comment": "Hand-built bazaar streets (PLAN Phase 3 landmark 6). scripts/build_slice.py tags every building whose street-front edge faces one of these streets (OSM centerline `name` in `names`, or an OSM way id in `ways`) with `bazaarId` and `bazaarFront` (edge indices). src/world/bazaars.ts then draws those fronts with the street's uniform facade and trade props. facade: levels (uniform storeys), bay (target arcade bay width, m), jharokha ('alternate' | 'all' | 'pairs': which upper-floor bays get a jharokha), chhatriSpacing (m between parapet chhatris along the street), shutter (palette key), wall (palette keys, first = most common). trade: jewellers | textiles | utensils | mixed. Colours are palette keys (src/render/palette.ts).",
+  "bazaars": [
+    {
+      "id": "johari",
+      "name": "Johari Bazaar",
+      "names": ["Johari Bazar", "Johari Bazaar"],
+      "trade": "jewellers",
+      "facade": { "levels": 3, "bay": 3.0, "jharokha": "alternate", "chhatriSpacing": 22, "shutter": "bzShutter", "wall": ["bzPink", "bzPink", "bzPinkLight"] },
+      "signs": ["bzGold", "bzSilver", "bzGold", "bzTrim"],
+      "notes": "Jewellers and gem dealers: gilt and silver boards over every arch, glass counters on the otla."
+    },
+    {
+      "id": "bapu",
+      "name": "Bapu Bazaar",
+      "names": ["Bapu Bazaar", "Bapu Bazar"],
+      "trade": "textiles",
+      "facade": { "levels": 3, "bay": 2.8, "jharokha": "pairs", "chhatriSpacing": 26, "shutter": "bzShutterBlue", "wall": ["bzPink", "bzPinkLight"] },
+      "signs": ["bzTrim", "bzSignRed", "awningYellow"],
+      "awnings": ["awningCanvas", "awningRed", "awningYellow"],
+      "goods": ["clothRani", "clothSaffron", "clothIndigo", "clothTurquoise", "clothMustard", "clothGreen", "clothRed", "clothWhite"],
+      "notes": "Textiles, juttis and Rajasthani prints: bolts stacked on the otla, saris hanging in the arches."
+    },
+    {
+      "id": "tripolia",
+      "name": "Tripolia Bazaar",
+      "names": ["Tripolia Bazaar", "Tripolia Bazar"],
+      "trade": "utensils",
+      "facade": { "levels": 3, "bay": 3.2, "jharokha": "all", "chhatriSpacing": 30, "shutter": "bzShutter", "wall": ["bzPink", "bzPink", "bzPinkLight"] },
+      "signs": ["bzTrim", "awningBlue", "bzSignRed"],
+      "awnings": ["awningCanvas", "awningBlue"],
+      "goods": ["bzSteel", "bzSteel", "bzCopper", "bzBrass"],
+      "notes": "Steel, brass and copper utensils stacked in towers at the shop fronts, buckets hanging from the arches."
+    },
+    {
+      "id": "chandpol",
+      "name": "Chandpol Bazaar",
+      "names": ["Chandpol Bazaar", "Chandpol Bazar"],
+      "trade": "mixed",
+      "facade": { "levels": 3, "bay": 3.2, "jharokha": "alternate", "chhatriSpacing": 28, "shutter": "bzShutterBlue", "wall": ["bzPink", "bzPinkLight", "bzPink"] },
+      "signs": ["bzTrim", "awningBlue", "awningGreen", "bzSignRed", "awningYellow"],
+      "awnings": ["awningRed", "awningBlue", "awningGreen", "awningCanvas"],
+      "goods": ["sacks", "bzSteel", "clothSaffron", "awningGreen", "cartWood"],
+      "notes": "Mixed trades (hardware, grain, marble, sweets): awnings in every colour, sacks and crates on the otla."
+    },
+    {
+      "id": "kishanpole",
+      "name": "Kishanpole Bazaar",
+      "names": ["Kishanpole Bazar Road", "Kishanpole Bazar", "Kishanpole Bazaar"],
+      "trade": "mixed",
+      "facade": { "levels": 3, "bay": 3.0, "jharokha": "pairs", "chhatriSpacing": 26, "shutter": "bzShutter", "wall": ["bzPink", "bzPink", "bzPinkLight"] },
+      "signs": ["bzTrim", "awningGreen", "bzSignRed", "marigold"],
+      "awnings": ["awningCanvas", "awningGreen", "awningRed", "awningYellow"],
+      "goods": ["sacks", "cartWood", "bzCopper", "clothMustard", "awningRed"],
+      "notes": "Mixed trades (timber, tie-dye, sweets, hardware) between Kishanpole Gate and Chhoti Chaupar."
+    }
+  ]
+}

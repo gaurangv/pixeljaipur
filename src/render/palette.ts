@@ -210,6 +210,24 @@ export const palette = {
   genVermilion: 0xc2412d, // shrine door frame (sindoor)
   genDish: 0xd8d3ca, // satellite dish bowl
   // --- end Generator v2 (p3-generator) ---
+  // --- Bazaars (p3-bazaars): add bazaar colours below this line only ---
+  bzPink: 0xdd8b6c, // the uniform bazaar wash (one tone along a whole street)
+  bzPinkLight: 0xe39a7c, // the odd freshly painted stretch
+  bzPinkShade: 0xbf6f55, // pilasters and arch piers
+  bzTrim: 0xf5eddd, // lime-white borders: arch outlines, bands, window frames
+  bzShop: 0x55302a, // shop interior seen through an arch
+  bzOtla: 0xc9ad84, // raised stone shop platform (otla) in front of the arcade
+  bzShutter: 0x8e9089, // galvanised rolling shutter
+  bzShutterBlue: 0x5d7f8e, // painted shutter
+  bzGold: 0xdcac30, // jewellers' gilt sign boards
+  bzSilver: 0xc8ccd0, // silversmiths' boards
+  bzSignRed: 0xb5322b, // painted lettering strip / red board
+  bzGlass: 0x9cc3c4, // display counters
+  bzSteel: 0xd3d7d9, // stainless steel utensils
+  bzCopper: 0xbc6c3c, // copper and brass pots
+  bzBrass: 0xcfa443,
+
+  // --- end Bazaars (p3-bazaars) ---
 
   // --- Paint (paint-runtime): painted-mode colours below this line only ---
   paintShadow: 0xa69eb4, // live sun shadow multiplied onto the painting (soft cool grey, ~0.65)

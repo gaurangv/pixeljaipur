@@ -18,6 +18,7 @@ import { palette, type PaletteKey } from '../render/palette';
 import type { FootprintCollection, FootprintFeature } from './footprints';
 import { blockType, ruleLevels, type BlockType } from './blockTypes';
 import { buildHaveliParts } from './haveli';
+import { addBazaarFacade, bazaarFacadeBatches, bazaarStyle, describeBazaarBays, jharokhaRow } from './bazaars';
 import { at, Batch, buildPooled, unitBox, unitDome } from './instancing';
 import { buildShrines } from './shrine';
 import { poolMesh } from './meshPools';
@@ -57,6 +58,8 @@ export interface FrontSpec {
   /** For each upper floor (index 0 = first floor), which bays get a jharokha (others get a plain window). */
   jharokhas: boolean[][];
   arcade: boolean;
+  /** Hand-built bazaar street this front is on (src/world/bazaars.ts draws it). */
+  bazaar?: string;
 }
 
 /** A plain side/back wall: small windows on the upper floors, maybe a drainpipe. */
@@ -127,9 +130,13 @@ export function describeShopHouse(f: FootprintFeature, worldSeed = 1): ShopHouse
     worship: f.properties.worship,
   };
   const { type, courtyard } = area < KIOSK_AREA ? { type: 'kiosk' as const, courtyard: null } : blockType(block, worldSeed);
-  const levels = ruleLevels(block, type, worldSeed);
+  // Bazaar streets: the whole street shares storeys and wash (unless it is a named building).
+  const bz = f.properties.name ? undefined : bazaarStyle(f.properties.bazaarId);
+  const bzFront = new Set(bz ? (f.properties.bazaarFront ?? []) : []);
+  let levels = ruleLevels(block, type, worldSeed);
+  if (bz && area >= KIOSK_AREA) levels = bz.levels;
   const height = GROUND_FLOOR_H + FLOOR_H * (levels - 1);
-  const wall = pickWall(f, rng);
+  const wall = bz ? bz.wall[0] : pickWall(f, rng);
 
   const fronts: FrontSpec[] = [];
   for (const edge of f.properties.front ?? []) {
@@ -138,9 +145,15 @@ export function describeShopHouse(f: FootprintFeature, worldSeed = 1): ShopHouse
     if (!a || !b) continue;
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < 2) continue;
-    const bays = Math.max(1, Math.round(len / BAY_TARGET));
+    const onBazaar = bz !== undefined && bzFront.has(edge) && levels > 1 && len >= 3;
+    const bays = Math.max(1, Math.round(len / (onBazaar ? bz.bay : BAY_TARGET)));
     const jharokhas: boolean[][] = [];
     const pattern = int(rng, 0, 2); // 0: alternate, 1: all, 2: centre only
+    if (onBazaar) {
+      for (let fl = 1; fl < levels; fl++) jharokhas.push(jharokhaRow(bz.jharokha, bays, fl));
+      fronts.push({ edge, a, b, bays, jharokhas, arcade: true, bazaar: bz.id });
+      continue;
+    }
     for (let fl = 1; fl < levels; fl++) {
       jharokhas.push(
         Array.from({ length: bays }, (_, i) =>
@@ -152,7 +165,7 @@ export function describeShopHouse(f: FootprintFeature, worldSeed = 1): ShopHouse
   }
 
   let chhatri: Pt | null = null;
-  if (area > 40 && levels >= 2 && chance(rng, 0.15)) {
+  if (area > 40 && levels >= 2 && chance(rng, 0.15) && !bz) {
     // near a front corner if there is one, else the first vertex, pulled 2.5 m inwards
     const corner = fronts[0]?.a ?? outer[0];
     let cx = 0;
@@ -171,7 +184,7 @@ export function describeShopHouse(f: FootprintFeature, worldSeed = 1): ShopHouse
   }
 
   // Drawn last so adding it didn't change any earlier choices.
-  const shade = pick(rng, SHADES[wall] ?? [wall]);
+  const shade = bz ? pick(rng, bz.wall) : pick(rng, SHADES[wall] ?? [wall]);
 
   const sides: SideSpec[] = [];
   if (levels >= 2) {
@@ -282,6 +295,7 @@ export function buildShopHouses(
     sill: new Batch('sill', unitBox, 'limeWhiteShade', false),
     pipe: new Batch('pipe', unitBox, 'dishGrey', false),
   };
+  const bz = bazaarFacadeBatches();
 
   for (const s of specs) {
     const g = wallGeometry(s);
@@ -289,6 +303,11 @@ export function buildShopHouses(
     if (far) continue;
 
     for (const f of s.fronts) {
+      const style = bazaarStyle(f.bazaar);
+      if (style) {
+        addBazaarFacade(bz, f, style, s.levels, s.height, describeBazaarBays(style, s.id, f.edge, f.bays, worldSeed));
+        continue;
+      }
       const len = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]);
       const bayW = len / f.bays;
 
@@ -372,7 +391,7 @@ export function buildShopHouses(
     mesh.receiveShadow = true;
     if (!poolMesh('walls', mesh)) group.add(mesh);
   }
-  const all = Object.values(batches);
+  const all = [...Object.values(batches), ...Object.values(bz)];
   const instances = all.reduce((n, b) => n + b.matrices.length, 0);
   for (const m of buildPooled(all, 'shopHouses')) group.add(m);
   return { group, specs, stats: { buildings: specs.length, instances } };

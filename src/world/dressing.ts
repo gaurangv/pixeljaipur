@@ -9,6 +9,7 @@ import {
   Vector3,
 } from 'three';
 import { palette, type PaletteKey } from '../render/palette';
+import { addBazaarGoods, BazaarGoods, bazaarStyle, describeBazaarBays } from './bazaars';
 import type { FootprintCollection } from './footprints';
 import { pointInRing } from './geometry';
 import { Batch, buildPooled, unitBox } from './instancing';
@@ -96,12 +97,20 @@ export function buildDressing(specs: ShopHouseSpec[], data: FootprintCollection,
   const cow = new Batch('cow', unitBox, 'limeWhite');
   const cowDark = new Batch('cowDark', unitBox, 'limeWhiteShade');
 
+  const goods = new BazaarGoods();
   const fronts: { f: FrontSpec; fr: Frame; s: ShopHouseSpec }[] = [];
   for (const s of specs) {
     const r = rngFor(`dress:${s.id}`, worldSeed);
     for (const f of s.fronts) {
       const fr = frame(f);
       fronts.push({ f, fr, s });
+      const style = bazaarStyle(f.bazaar);
+      if (style) {
+        // Hand-built bazaar street: its own trade props, boards and awnings (src/world/bazaars.ts).
+        const bays = describeBazaarBays(style, s.id, f.edge, f.bays, worldSeed);
+        addBazaarGoods(goods, f, style, bays, rngFor(`bzgoods:${s.id}:${f.edge}`, worldSeed));
+        continue;
+      }
       if (!f.arcade) continue;
       const bayW = fr.len / f.bays;
       const awningColour = pick(r, AWNINGS); // one shop, one colour
@@ -205,7 +214,7 @@ export function buildDressing(specs: ShopHouseSpec[], data: FootprintCollection,
   const group = new Group();
   group.name = 'dressing';
   for (const m of buildPooled(
-    [...Object.values(awning), ...Object.values(sign), ...Object.values(fruit), cart, cow, cowDark, autoBody, autoTop, tyre, ...Object.values(scooter), seat],
+    [...Object.values(awning), ...Object.values(sign), ...Object.values(fruit), cart, cow, cowDark, autoBody, autoTop, tyre, ...Object.values(scooter), seat, ...goods.batches],
     'dressing',
   )) group.add(m);
   if (verts.length) {

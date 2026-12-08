@@ -30,6 +30,9 @@ export interface FootprintFeature {
     bazaar?: boolean;
     /** OSM place of worship (religion tag, or "yes"): becomes a temple-front (Generator v2). */
     worship?: string;
+    /** Hand-built bazaar street (data/bazaars.curated.json id) and its front edges. */
+    bazaarId?: string;
+    bazaarFront?: number[];
   };
 }
 
