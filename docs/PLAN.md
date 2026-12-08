@@ -65,9 +65,9 @@ pixeljaipur/
 - Every new asset gets a line in `public/assets/LICENSES.md`.
 - After visual changes, run the Playwright screenshot script and look at the PNG before calling the task done.
 
-## Status (2026-12-06)
+## Status (2026-12-07)
 
-Phases 0–2 are done (live at https://gaurangv.github.io/pixeljaipur/). Open from them: the mood board, the freesound shortlist (replaced by ElevenLabs recordings on branch `sound-assets`, waiting for an audition) and live weather. Phase 3 is mostly done: landmarks 1–5 (incl. the Diwan-i-Aam, all 8 gates with cards, 5.4 km of traced wall), chunk streaming, far detail, search and minimap. Still open in Phase 3: hand-built bazaar streets (landmark 6), generator v2, rule-based heights, ~2.85 km of untraced wall, and a fresh `npm run travel -- --gpu` check. The backlog's AI-painted map mode shipped as `?painted=1` (rot 0, live traffic on top; moving vehicles still 3D). Phase 4 hasn't started.
+Phases 0–3 are done. Phase 2's weather and recorded sound landed (ElevenLabs SFX and time-of-day music). Phase 3: all six landmark groups are hand-built (incl. the five bazaar streets and a continuous traced wall), generator v2 and rule heights are in, and the Chandpol → Sanganeri travel check passes (213 ms longest chunk wait). The painted map mode has painted vehicles and cows and a 2x level for close zoom; people and pigeons have their sprite pipeline but wait on a fal.ai top-up to be painted. Phase 4: launch polish is done (About, OG card, mobile/a11y, licences, Cloudflare config, video script); forts, Amber island and stories are next. User-only steps: domain + Cloudflare account, isometriccities submission, social post (see `docs/launch.md`).
 
 ## Phase 0 — Foundations (about 1 weekend)
 
@@ -118,7 +118,7 @@ Goal: leave it open in a tab and it feels like standing in the bazaar.
 - [x] Day cycle driven by suncalc for Jaipur in IST, using real time by default plus a time scrubber
 - [x] Lighting presets blended by sun altitude: harsh noon, golden hour (the pink glows), blue dusk, night
 - [x] At dusk, street lamps, shop bulbs and window glows switch on one by one rather than all at once
-- [ ] Live weather from Open-Meteo: dust haze, monsoon rain with puddle reflections, wind that moves awnings
+- [x] Live weather from Open-Meteo: dust haze, monsoon rain with puddle reflections, wind that moves awnings
 
 **Movement**
 
@@ -153,8 +153,8 @@ Goal: the whole walled city, with the hand-built quality kept where people look 
 
 - [x] Chunked world: split the city into roughly 250 m chunks and stream them in as the camera moves
 - [x] Instancing and level of detail: far chunks become simple boxes with baked colour (zoom levels <= -2; city-wide instance and mesh pools)
-- [ ] Generator v2: block-type rules (havelis with courtyards, temple-front shops, rooftop water tanks and satellite dishes)
-- [ ] Heights: OSM levels where they exist, otherwise rule-based (2–4 storeys in bazaars)
+- [x] Generator v2: block-type rules (havelis with courtyards, temple-front shops, rooftop water tanks and satellite dishes)
+- [x] Heights: OSM levels where they exist, otherwise rule-based (2–4 storeys in bazaars)
 - [x] Search box and a mini-map of the nine-block grid
 
 **Optional experiment:** try the AI-tile route for the city outside the walls as a soft, low-detail backdrop, reusing the open-source isometric-mumbai pipeline and its LoRA. You learn the other main method without giving up the diorama.
@@ -180,8 +180,8 @@ Goal: frame the city with its forts, add guided stories, and ship.
 **Launch**
 
 - [ ] Pick a domain (for example pixeljaipur.com) and set up Cloudflare Pages with preview deploys per branch
-- [ ] Open Graph image, About page with credits and sources, and LICENSES.md for every asset
-- [ ] Pass on mobile and accessibility: touch controls, reduced-motion mode, sound off by default
+- [x] Open Graph image, About page with credits and sources, and LICENSES.md for every asset
+- [x] Pass on mobile and accessibility: touch controls, reduced-motion mode, sound off by default
 - [ ] Submit to isometriccities.com (link, city, creator name). Also offer a Hawa Mahal floating island for their "Landmarks in pixels" set.
 - [ ] Share a 30-second dusk video and the tour on social media
 

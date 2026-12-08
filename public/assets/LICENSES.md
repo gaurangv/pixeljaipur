@@ -52,3 +52,7 @@ attributions below; keep the three in step.
 
 - three.js, https://threejs.org, © three.js authors, MIT.
 - SunCalc, https://github.com/mourner/suncalc, © Vladimir Agafonkin, BSD-2-Clause.
+
+## Live data (fetched at runtime, never bundled)
+
+- Weather: Open-Meteo (https://open-meteo.com/), CC BY 4.0. Credit in the weather chip tooltip and the About panel.
