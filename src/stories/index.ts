@@ -7,7 +7,7 @@ import { HistorySlider } from '../ui/historySlider';
 import { PostcardView } from '../ui/postcardView';
 import { StoriesBar } from '../ui/storiesBar';
 import { TourPlayer } from '../ui/tourPlayer';
-import { clampYear, historyState, LANDMARK_YEARS, parseYear, TODAY, washProgress, washRadius } from './history';
+import { clampYear, historyState, historySwitchUrl, LANDMARK_YEARS, parseYear, TODAY, washProgress, washRadius } from './history';
 import { historyUniforms, patchHistoryMaterials } from './historyShader';
 import { drawPostcard, nearestPlace, postcardCaption, postcardDate, postcardFileName, postcardLayout, postcardSize } from './postcard';
 import { AUTOPLAY_S, moveMs, parseHHMM, scrubHours, stepStop, tourFromParams, type Tour, type ToursFile } from './tours';
@@ -65,6 +65,8 @@ export function createStories(host: StoryHost): StoriesSystem {
   // --- History state ---
   let year = TODAY;
   let historyOn = false;
+  /** History was opened from the painted city: closing it goes back there. */
+  let fromPainted = false;
   let wash = 1;
   let washTarget = 1;
   const rise = new Map<string, number>();
@@ -117,7 +119,7 @@ export function createStories(host: StoryHost): StoriesSystem {
   function startTour(id: string, i = 0, cut = false): void {
     const t = TOURS.find((x) => x.id === id);
     if (!t) return;
-    if (historyOn) closeHistory();
+    if (historyOn) closeHistory(false);
     tour = t;
     playing = false;
     goStop(i, cut);
@@ -172,7 +174,13 @@ export function createStories(host: StoryHost): StoriesSystem {
     applyYear(year, false);
   }
 
-  function closeHistory(): void {
+  function backToPainted(): void {
+    location.assign(historySwitchUrl(location.href, 'painted'));
+  }
+
+  /** `leave`: the user closed history (from the painted city that means going back there). */
+  function closeHistory(leave = true): void {
+    if (leave && fromPainted) return backToPainted();
     history?.hide();
     bar?.setHistoryOn(false);
     if (historyOn) applyYear(TODAY, false);
@@ -215,7 +223,17 @@ export function createStories(host: StoryHost): StoriesSystem {
       ctx = c;
       const p = ctx.params;
       const deep = tourFromParams(p, TOURS);
-      const yr = host.painted ? null : parseYear(p.get('year'));
+      // History from the painted city lives in the pixel city (the painting shows today): a painted
+      // ?year= link switches over, and `from=painted` brings the user back when history closes.
+      if (host.painted && !ctx.shot && parseYear(p.get('year')) !== null) {
+        const u = new URL(historySwitchUrl(location.href, 'pixel'));
+        u.searchParams.set('year', String(p.get('year')));
+        location.replace(u.toString());
+        return;
+      }
+      fromPainted = !host.painted && p.get('from') === 'painted';
+      const openOnLoad = !host.painted && p.get('history') === '1';
+      const yr = host.painted ? null : (parseYear(p.get('year')) ?? (openOnLoad ? TODAY : null));
       if (host.ui || deep) {
         player = new TourPlayer(document.body, {
           back: () => step(-1),
@@ -229,12 +247,13 @@ export function createStories(host: StoryHost): StoriesSystem {
         });
       }
       if (!host.painted && (host.ui || yr !== null)) {
-        history = new HistorySlider(document.body, (y) => applyYear(y, true), closeHistory, !host.ui);
+        history = new HistorySlider(document.body, (y) => applyYear(y, true), closeHistory, !host.ui, fromPainted ? backToPainted : null);
       }
       if (host.ui) {
         bar = new StoriesBar(document.body, TOURS, {
           startTour: (id) => startTour(id),
-          toggleHistory: () => (history?.visible ? closeHistory() : openHistory()),
+          toggleHistory: () =>
+            host.painted ? location.assign(historySwitchUrl(location.href, 'pixel')) : history?.visible ? closeHistory() : openHistory(),
           postcard: () => showPostcard(true),
           canHistory: !host.painted,
         });

@@ -57,7 +57,8 @@ export class StoriesBar {
     this.toursBtn = btn('Tours', 'Guided tours', () => (menu.hidden ? this.openMenu() : this.closeMenu()));
     this.toursBtn.setAttribute('aria-haspopup', 'menu');
     this.toursBtn.setAttribute('aria-expanded', 'false');
-    this.historyBtn = h.canHistory ? btn('History', 'History slider: 1727 to today', h.toggleHistory) : null;
+    // In the painted city History switches to the pixel city (the painting shows today only).
+    this.historyBtn = btn('History', h.canHistory ? 'History slider: 1727 to today' : 'History slider: 1727 to today (switches to the pixel city; the painting shows today)', h.toggleHistory);
     btn('Postcard', 'Save this view as a postcard (PNG)', h.postcard);
     el.append(menu);
     menu.addEventListener('keydown', (e) => {

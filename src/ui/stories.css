@@ -275,3 +275,23 @@
     padding: 6px 4px;
   }
 }
+
+/* Opened from the painted city: a way back (the close button sits right after it). */
+.pj-history__back {
+  margin-left: auto;
+  padding: 0 10px;
+  height: 28px;
+  font: 600 13px/1 inherit;
+  color: var(--pj-outline);
+  background: var(--pj-lime-white-shade);
+  border: 2px solid var(--pj-outline);
+  cursor: pointer;
+}
+.pj-history__back + .pj-history__close {
+  margin-left: 8px;
+}
+@media (pointer: coarse) {
+  .pj-history__back {
+    height: 44px;
+  }
+}
