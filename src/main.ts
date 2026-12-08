@@ -42,6 +42,7 @@ import { pickPlace } from './world/picking';
 import { buildRoofs } from './world/roofs';
 import { buildTrees, placeTrees } from './world/trees';
 import { buildShopHouses, type ShopHouseSpec } from './world/shopHouse';
+import { createStories, type StoriesSystem } from './stories'; // p4-stories
 import type { FootprintCollection } from './world/footprints';
 
 /**
@@ -325,6 +326,18 @@ function flyTo(x: number, y: number, ms = 400) {
     return;
   }
   ease = { from: state.target.clone(), to, t0: performance.now(), ms };
+}
+
+/** p4-stories: tour camera move. Level and rotation change at once, the target eases (ms 0 = cut). */
+function goTo(v: { x: number; y: number; level?: number; rot?: number }, ms: number) {
+  if (v.rot !== undefined && !painted) state.rot = normalizeRot(v.rot);
+  if (v.level !== undefined && !fixedMode && clampLevel(v.level) !== state.level) {
+    setLevel(v.level);
+    resize();
+  }
+  ease = null;
+  flyTo(v.x, v.y, ms);
+  invalidate();
 }
 
 function openPlace(id: string, opener: HTMLElement | null = null, move = true) {
@@ -743,6 +756,21 @@ async function start() {
     shot: shotMode,
     cityPools,
   };
+  // --- p4-stories: tours, history slider, postcards (src/stories) ---
+  let stories: StoriesSystem | null = null;
+  if (!paintMode && !filmMode) {
+    stories = createStories({
+      goTo,
+      view: () => ({ x: state.target.x, y: -state.target.z, level: state.level }),
+      renderNow: () => frame(),
+      canvas,
+      openCardId: () => card.openId,
+      reducedMotion,
+      painted: !!painted,
+      ui: !shotMode || params.get('ui') === '1',
+    });
+    systems.add(stories);
+  }
   await systems.init(ctx);
   // Chunks built before the systems existed (screenshot mode loads them up front): replay.
   chunks?.forEachLoaded((id, built) => systems.chunk(id, 'load', built));
@@ -760,7 +788,9 @@ async function start() {
   sun.shadow.needsUpdate = true;
   renderer.shadowMap.needsUpdate = true;
   if (shotMode) {
+    if (chunks) await chunks.loadAll(screenView()); // p4-stories: a tour deep link may have moved the camera
     frame();
+    await stories?.shotReady(); // p4-stories: ?postcard=1
     if (paintMode) {
       window.__pjPaint = {
         view: (mode) => {

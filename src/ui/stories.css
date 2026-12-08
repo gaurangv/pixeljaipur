@@ -1,0 +1,277 @@
+/* Stories (p4-stories): tours bar + card, history slider, postcard preview. Colours: palette CSS variables (src/ui/theme.ts). */
+.pj-stories,
+.pj-tour,
+.pj-history,
+.pj-postcard {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  color: var(--pj-stories-ink);
+}
+
+/* ---- Toolbar: bottom centre ---- */
+.pj-stories {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+  z-index: 4;
+}
+.pj-stories__btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font: 700 13px/1 ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  color: var(--pj-stories-ink);
+  background: var(--pj-stories-paper);
+  border: 2px solid var(--pj-outline);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 var(--pj-outline);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pj-stories__btn[aria-pressed='true'] {
+  background: var(--pj-marigold);
+}
+.pj-stories__btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (hover: hover) {
+  .pj-stories__btn:not(:disabled):hover {
+    background: var(--pj-marigold);
+  }
+}
+.pj-stories__btn:not(:disabled):active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--pj-outline);
+}
+.pj-stories__menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  background: var(--pj-stories-paper);
+  border: 3px solid var(--pj-outline);
+  box-shadow: 4px 4px 0 var(--pj-outline);
+}
+.pj-stories__menu[hidden] {
+  display: none;
+}
+.pj-stories__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  text-align: left;
+  font: 12px/1.35 ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  color: var(--pj-stories-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 2px dashed var(--pj-lime-white-shade);
+  cursor: pointer;
+}
+.pj-stories__item:last-child {
+  border-bottom: 0;
+}
+.pj-stories__item strong {
+  font-size: 13px;
+  color: var(--pj-terracotta-deep);
+}
+.pj-stories__item:hover,
+.pj-stories__item:focus-visible {
+  background: var(--pj-lime-white);
+}
+
+/* ---- Tour card and history panel: bottom centre, above the toolbar ---- */
+.pj-tour,
+.pj-history {
+  position: fixed;
+  left: 50%;
+  bottom: 60px;
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 24px));
+  box-sizing: border-box;
+  padding: 10px 14px 12px;
+  pointer-events: auto;
+  background: var(--pj-stories-paper);
+  border: 3px solid var(--pj-outline);
+  box-shadow: 5px 5px 0 var(--pj-outline);
+  z-index: 4;
+}
+.pj-tour[hidden],
+.pj-history[hidden] {
+  display: none;
+}
+.pj-tour__head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pj-terracotta-shade);
+}
+.pj-tour__count {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.pj-tour__progress {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0 4px;
+}
+.pj-tour__progress span {
+  flex: 1;
+  height: 4px;
+  background: var(--pj-lime-white-shade);
+}
+.pj-tour__progress span.is-done {
+  background: var(--pj-terracotta-shade);
+}
+.pj-tour__progress span.is-on {
+  background: var(--pj-marigold);
+}
+.pj-tour__title {
+  margin: 4px 0 4px;
+  font: italic 700 20px/1.2 Georgia, 'Times New Roman', serif;
+  color: var(--pj-terracotta-deep);
+}
+.pj-tour__text {
+  margin: 0 0 5px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.pj-tour__buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.pj-tour__exit {
+  margin-left: auto;
+}
+
+.pj-history__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.pj-history__label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pj-terracotta-shade);
+}
+.pj-history__year {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--pj-terracotta-deep);
+}
+.pj-history__close {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  font: 700 18px/1 inherit;
+  color: var(--pj-outline);
+  background: var(--pj-lime-white-shade);
+  border: 2px solid var(--pj-outline);
+  cursor: pointer;
+}
+.pj-history__slider {
+  width: 100%;
+  margin: 10px 0 0;
+  accent-color: var(--pj-terracotta-shade);
+}
+.pj-history__ticks {
+  position: relative;
+  height: 20px;
+  margin: 0 8px;
+}
+.pj-history__tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  padding: 1px 2px;
+  font: 700 10px/1 ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  color: var(--pj-stories-ink);
+  background: transparent;
+  border: 0;
+  border-top: 3px solid var(--pj-terracotta-shade);
+  cursor: pointer;
+}
+.pj-history__tick.is-mark {
+  width: 6px;
+  height: 12px;
+  padding: 0;
+}
+.pj-history__tick:hover {
+  color: var(--pj-terracotta-deep);
+}
+.pj-history__caption {
+  margin: 4px 0 0;
+  min-height: 2.9em;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* ---- Postcard preview ---- */
+.pj-postcard {
+  width: min(920px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  box-sizing: border-box;
+  padding: 12px;
+  background: var(--pj-lime-white);
+  border: 3px solid var(--pj-outline);
+  box-shadow: 6px 6px 0 var(--pj-outline);
+}
+.pj-postcard[open]:not(:modal) {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 10;
+}
+.pj-postcard::backdrop {
+  background: var(--pj-outline);
+  opacity: 0.55;
+}
+.pj-postcard__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: auto;
+}
+.pj-postcard__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* ---- Phones: full-width sheets, toolbar stays bottom centre ---- */
+@media (max-width: 600px) {
+  /* The map credits wrap to two lines here: keep them visible under the toolbar. */
+  .pj-stories {
+    bottom: 64px;
+  }
+  .pj-tour,
+  .pj-history {
+    bottom: 120px;
+    padding: 8px 10px 10px;
+  }
+  .pj-tour__text {
+    font-size: 12px;
+  }
+}
+@media (pointer: coarse) {
+  .pj-stories__btn {
+    min-height: 44px;
+  }
+  .pj-history__tick {
+    padding: 6px 4px;
+  }
+}
