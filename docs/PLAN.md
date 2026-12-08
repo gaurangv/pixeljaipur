@@ -69,7 +69,7 @@ pixeljaipur/
 
 All build work in Phases 0–4 is done and live: the pixel diorama, life (day cycle, weather, traffic, crowds, pigeons, recorded sound and music), the whole walled city with all hand-built landmarks, bazaar streets and a continuous traced wall, generator v2, Nahargarh on the ridge, Jal Mahal, the Amber Fort island with its jeep ride, tours, the history slider, postcards, and launch polish (About, OG card, mobile/a11y, licences, Cloudflare config, dusk video script). The AI-painted map mode (`?painted=1`) has painted vehicles and cows and a 2x level for close zoom.
 
-Left, needing the user (see `docs/launch.md`): buy the domain and connect Cloudflare Pages, send the isometriccities.com submission, post the dusk video, top up fal.ai to paint the people/pigeon sprites (`paint.ts --grid sprites --single --tiles person-0..7,pigeon-s,pigeon-f`, ~$0.48), and check the FLUX.2/fal output licence. Next fixes are in the Backlog (feedback 2026-12-08).
+Left, needing the user (see `docs/launch.md`; each is marked **needs user** in its checklist): buy the domain and connect Cloudflare Pages, send the isometriccities.com submission, post the dusk video, top up fal.ai (the account reports "Exhausted balance") so the people/pigeon sprites can be painted (`paint.ts --grid sprites --single --tiles person-0..7,pigeon-s,pigeon-f`, ~$0.48) and the 48 painted cells that fell back to a plain 2x enlargement can be AI-upscaled (`scripts/paint/hires.ts --yes`, ~$0.14), and check the FLUX.2/fal output licence. Next fixes are in the Backlog (feedback 2026-12-08).
 
 ## Phase 0 — Foundations (about 1 weekend)
 
@@ -181,11 +181,11 @@ Goal: frame the city with its forts, add guided stories, and ship.
 
 **Launch**
 
-- [ ] Pick a domain (for example pixeljaipur.com) and set up Cloudflare Pages with preview deploys per branch
+- [ ] Pick a domain (for example pixeljaipur.com) and set up Cloudflare Pages with preview deploys per branch — **needs user**: buy the domain and connect Cloudflare Pages; config (`wrangler.toml`, `_headers`, `_redirects`, base path) and steps are ready in `docs/launch.md`.
 - [x] Open Graph image, About page with credits and sources, and LICENSES.md for every asset
 - [x] Pass on mobile and accessibility: touch controls, reduced-motion mode, sound off by default
-- [ ] Submit to isometriccities.com (link, city, creator name). Also offer a Hawa Mahal floating island for their "Landmarks in pixels" set.
-- [ ] Share a 30-second dusk video and the tour on social media
+- [ ] Submit to isometriccities.com (link, city, creator name). Also offer a Hawa Mahal floating island for their "Landmarks in pixels" set. — **needs user**: submission text and the island offer are ready in `docs/launch.md`.
+- [ ] Share a 30-second dusk video and the tour on social media — **needs user**: the video is rendered by `npm run video` (tests/video/dusk.mp4) and the tours are live; posting is yours.
 
 ## Where to be creative — idea menu
 
