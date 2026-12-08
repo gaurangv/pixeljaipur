@@ -21,7 +21,7 @@ import { About } from './ui/about';
 import { fingerAngle, prefersReducedMotion, twistSteps } from './ui/a11y';
 import { ViewControls } from './ui/controls';
 import { sheetById, sheetPxToScreen, OUTFIT_CLOTH, type SheetDef } from './paint/spriteSheets';
-import { CLOTH, modelBoxes, PAINT } from './actors/render';
+import { CLOTH, modelBoxes, PAINT, spriteModel } from './actors/render';
 import { addLighting, setShadowExtent } from './sky/light';
 import { InfoCard } from './ui/infoCard';
 import { Pins } from './ui/pins';
@@ -62,7 +62,7 @@ import type { FootprintCollection } from './world/footprints';
  *   painted 1 = AI-painted city as the base layer (src/paint), rot locked to 0; live actors,
  *           lights and sun shadows on top. paintsrc=controls (dev) shows our own control renders
  *           through the same path (alignment check). Disables itself when no pyramid was bundled.
- *           Moving vehicles and cows become painted sprites when an atlas exists
+ *           Moving vehicles, cows, people and pigeons become painted sprites when an atlas exists
  *           (src/paint/paintedActors.ts; dev: spritesrc=placeholder uses the unpainted control atlas).
  *   ui      1 = with shot=1: also build the launch UI (view buttons, About), for screenshots of it
  *   film    1 = video frames (scripts/video.ts): canvas only, live systems (traffic moves), no
@@ -144,6 +144,19 @@ if (spriteSheet) {
 // Painted city (rot 0 only). Created before the first frame; a missing pyramid disables it.
 const painted = params.get('painted') === '1' && !paintMode ? createPaintedLayer(params, () => (dirty = true)) : null;
 if (painted) state.rot = 0;
+/**
+ * Painted mode renders at screen resolution: same ground per CSS px as the level, but 1 texel per
+ * device px (2 on high-DPI screens) instead of the chunky 3 CSS px texel, so the painting (0.165 m/px)
+ * isn't halved and then blown up. Fixed-mode shots (?mpp=&zoom=) keep their own values.
+ */
+function applyPaintedRes() {
+  if (!painted || fixedMode) return;
+  const up = state.zoom;
+  const z = (window.devicePixelRatio || 1) > 1.5 ? 2 : 1;
+  state.mpp = (mppForLevel(state.level) * z) / up;
+  state.zoom = z;
+}
+applyPaintedRes();
 // The painting draws its own outlines; the depth outline would double them (outline=1 forces it).
 const outline = painted ? params.get('outline') === '1' : params.get('outline') !== '0' && !paintMode;
 const seed = Math.round(num('seed') ?? 1);
@@ -423,6 +436,7 @@ function setLevel(level: number) {
   state.level = clampLevel(level);
   state.mpp = mppForLevel(state.level);
   state.zoom = upscaleNow(state.level);
+  applyPaintedRes();
   applyOutline();
   setDitherCell(state.mpp);
   chunks?.setDetail(chunkDetail());
@@ -530,6 +544,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('resize', () => {
   if (!fixedMode) state.zoom = upscaleNow(state.level);
+  applyPaintedRes();
   resize();
   dirty = true;
 });
@@ -640,7 +655,8 @@ function startSprites(sheet: SheetDef) {
     return { x, y, hx: Math.cos(th), hy: Math.sin(th) };
   });
   const cloth = sheet.outfit ? OUTFIT_CLOTH[sheet.outfit] : CLOTH[0];
-  scene.add(modelBoxes(sheet.kind, PAINT[sheet.kind][sheet.paint], cloth, at));
+  const paint = sheet.kind === 'person' || sheet.kind === 'pigeon' ? 'tyre' : PAINT[sheet.kind][sheet.paint]; // people and pigeons: colours in the model
+  scene.add(modelBoxes(spriteModel(sheet), paint, cloth, at, `sprites:${sheet.kind}`));
 }
 
 async function start() {

@@ -5,7 +5,7 @@ import { unitBox } from '../world/instancing';
 import type { Crowd } from './crowd';
 import type { Flock } from './pigeons';
 import type { TrafficSim, VehicleKind } from './sim';
-import { variantFor } from '../paint/spriteSheets';
+import { personLookFor, personVariant, pigeonVariant, variantFor, type PigeonPose, type SpriteKind } from '../paint/spriteSheets';
 
 /*
  * Rendering for the actors: three InstancedMeshes of unit boxes (vehicles + cows, people,
@@ -14,7 +14,7 @@ import { variantFor } from '../paint/spriteSheets';
  */
 
 /** One box of a model: along (forward +), lat (left +), bottom height, then size: length, height, width. */
-type Part = [along: number, lat: number, y0: number, len: number, h: number, w: number, colour: PaletteKey | 'paint' | 'cloth'];
+export type Part = [along: number, lat: number, y0: number, len: number, h: number, w: number, colour: PaletteKey | 'paint' | 'cloth'];
 
 /** Paint colours per kind (src/paint/spriteSheets.ts PAINT_COUNT mirrors the lengths). */
 export const PAINT: Record<VehicleKind, PaletteKey[]> = {
@@ -102,6 +102,37 @@ export const OUTFITS: [PaletteKey, PaletteKey, PaletteKey][] = (() => {
   return out;
 })();
 
+/** A pedestrian: legs / lower garment, torso, head (hair or turban), in an outfit's colours. */
+export function personModel(o: readonly [PaletteKey, PaletteKey, PaletteKey]): Part[] {
+  return [
+    [0, 0, 0, 0.28, 0.85, 0.4, o[0]],
+    [0, 0, 0.85, 0.3, 0.6, 0.46, o[1]],
+    [0, 0, 1.45, 0.26, 0.28, 0.26, o[2]],
+  ];
+}
+
+/** Pigeon sprite models (painted mode): wings folded like a perched bird, or both raised mid-beat; a head in front. */
+export const PIGEON_MODELS: Record<PigeonPose, Part[]> = {
+  s: [
+    [0, 0, 0, 0.5, 0.3, 0.3, 'pigeon'],
+    [-0.06, 0, 0.18, 0.3, 0.07, 0.26, 'pigeonDark'],
+    [0.27, 0, 0.24, 0.14, 0.14, 0.14, 'pigeon'], // head: gives the painter a front
+  ],
+  f: [
+    [0, 0, 0, 0.5, 0.3, 0.3, 'pigeon'],
+    [0.27, 0, 0.24, 0.14, 0.14, 0.14, 'pigeon'],
+    [-0.02, 0.19, 0.2, 0.24, 0.22, 0.1, 'pigeonDark'],
+    [-0.02, -0.19, 0.2, 0.24, 0.22, 0.1, 'pigeonDark'],
+  ],
+};
+
+/** The box model a sprite sheet draws (people in their outfit, pigeons in their pose). */
+export function spriteModel(s: { kind: SpriteKind; look?: number; pose?: PigeonPose }): Part[] {
+  if (s.kind === 'person') return personModel(OUTFITS[s.look ?? 0]);
+  if (s.kind === 'pigeon') return PIGEON_MODELS[s.pose ?? 's'];
+  return MODELS[s.kind];
+}
+
 /** Writes yaw-rotated, scaled boxes straight into an InstancedMesh's matrix buffer. */
 export class Boxes {
   readonly mesh: InstancedMesh;
@@ -184,20 +215,20 @@ function glow(): MeshBasicMaterial {
 }
 
 /**
- * Painted mode (src/paint/paintedActors.ts): vehicles whose variant has a painted sprite are drawn
- * as sprites instead of boxes. `put` is called once per visible vehicle between begin() and end().
+ * Painted mode (src/paint/paintedActors.ts): vehicles, people and pigeons whose variant has a
+ * painted sprite are drawn as sprites instead of boxes. `put` is called once per visible actor
+ * between begin() and end(); z is the ground point's height (pigeons on ledges and in the air).
  */
 export interface SpriteSink {
   has(variant: string): boolean;
   begin(): void;
-  put(variant: string, x: number, y: number, hx: number, hy: number): void;
+  put(variant: string, x: number, y: number, hx: number, hy: number, z?: number): void;
   end(): void;
 }
 
-/** One kind's model at fixed headings (data x, y, unit heading), for sprite sheets (`?sprites=`). */
-export function modelBoxes(kind: VehicleKind, paint: PaletteKey, cloth: PaletteKey, at: { x: number; y: number; hx: number; hy: number }[]): InstancedMesh {
-  const model = MODELS[kind];
-  const B = new Boxes(`sprites:${kind}`, Math.max(1, at.length * model.length));
+/** A model at fixed headings (data x, y, unit heading), for sprite sheets (`?sprites=`). */
+export function modelBoxes(model: Part[], paint: PaletteKey, cloth: PaletteKey, at: { x: number; y: number; hx: number; hy: number }[], name = 'sprites'): InstancedMesh {
+  const B = new Boxes(name, Math.max(1, at.length * model.length));
   at.forEach((a, i) =>
     model.forEach((p, k) => {
       B.colour(i * model.length + k, p[6] === 'paint' ? paint : p[6] === 'cloth' ? cloth : p[6]);
@@ -221,6 +252,11 @@ export class ActorMeshes {
   private readonly variant: string[] = [];
   private spriteOn: boolean[] = [];
   private sprites: SpriteSink | null = null;
+  /** People: sprite variant per walker (nearest of the 8 painted outfits) and whether it is shown. */
+  private readonly personVar: string[] = [];
+  private personOn: boolean[] = [];
+  /** Pigeons: which poses have sprites (none: boxes). */
+  private birdPose: Record<PigeonPose, boolean> = { s: false, f: false };
 
   constructor(readonly sim: TrafficSim, readonly crowd: Crowd, readonly flock: Flock | null) {
     this.lamps = new Boxes('actors:lamps', sim.vehicles.length * MAX_LAMPS, unlit());
@@ -255,6 +291,7 @@ export class ActorMeshes {
       this.people.colour(p.id * PERSON_PARTS, o[0]);
       this.people.colour(p.id * PERSON_PARTS + 1, o[1]);
       this.people.colour(p.id * PERSON_PARTS + 2, o[2]);
+      this.personVar[p.id] = personVariant(personLookFor(OUTFITS, p.look));
     }
     for (let i = 0; i < (flock?.birds.length ?? 0); i++) {
       this.birds.colour(2 * i, 'pigeon');
@@ -280,6 +317,8 @@ export class ActorMeshes {
   setSprites(sink: SpriteSink | null): void {
     this.sprites = sink;
     this.spriteOn = this.sim.vehicles.map((v) => !!sink && sink.has(this.variant[v.id]));
+    this.personOn = this.crowd.walkers.map((p) => !!sink && sink.has(this.personVar[p.id]));
+    this.birdPose = { s: !!sink && sink.has(pigeonVariant('s')), f: !!sink && sink.has(pigeonVariant('f')) };
   }
 
   update(): void {
@@ -302,7 +341,6 @@ export class ActorMeshes {
       }
     }
     V.commit();
-    S?.end();
 
     if (this.lightsOn) {
       const L = this.lamps;
@@ -336,10 +374,12 @@ export class ActorMeshes {
     const P = this.people;
     for (const p of this.crowd.walkers) {
       const b = p.id * PERSON_PARTS;
-      if (!p.active) {
+      const sprite = !!S && this.personOn[p.id];
+      if (!p.active || sprite) {
         P.hide(b);
         P.hide(b + 1);
         P.hide(b + 2);
+        if (sprite && p.active) S!.put(this.personVar[p.id], p.x, p.y, p.hx, p.hy);
         continue;
       }
       P.set(b, p.x, p.y, 0, p.hx, p.hy, 0.28, 0.85, 0.4); // legs / lower garment
@@ -350,10 +390,19 @@ export class ActorMeshes {
 
     if (this.flock) {
       const B = this.birds;
+      const sp = !!S && (this.birdPose.s || this.birdPose.f);
       this.flock.birds.forEach((b, i) => {
+        const flying = b.mode === 1 && b.t >= 0;
+        const up = flying && Math.sin(b.flap * 22) > 0;
+        if (sp) {
+          B.hide(2 * i);
+          B.hide(2 * i + 1);
+          const pose: PigeonPose = this.birdPose[up ? 'f' : 's'] ? (up ? 'f' : 's') : up ? 's' : 'f';
+          S!.put(pigeonVariant(pose), b.x, b.y, b.hx, b.hy, b.z);
+          return;
+        }
         B.set(2 * i, b.x, b.y, b.z, b.hx, b.hy, 0.5, 0.3, 0.3);
-        if (b.mode === 1 && b.t >= 0) {
-          const up = Math.sin(b.flap * 22) > 0;
+        if (flying) {
           B.set(2 * i + 1, b.x, b.y, b.z + (up ? 0.2 : 0.05), b.hx, b.hy, 0.22, 0.06, up ? 0.5 : 0.85);
         } else {
           B.set(2 * i + 1, b.x - b.hx * 0.06, b.y - b.hy * 0.06, b.z + 0.18, b.hx, b.hy, 0.3, 0.07, 0.26); // folded wings
@@ -361,5 +410,6 @@ export class ActorMeshes {
       });
       B.commit();
     }
+    S?.end();
   }
 }

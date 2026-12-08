@@ -41,12 +41,14 @@ const MPP_SLACK = 1.02;
 
 /**
  * Pyramid level for a view: the coarsest level whose mpp is still at or below the view's (so the
- * painting is never magnified when a finer one exists). Views finer than level 0 use level 0.
+ * painting is never magnified when a finer one exists). Views finer than every level use the finest
+ * (z = -1 when the 2x upscaled level from hires.ts exists, else level 0). levels[0] is always z = 0.
  */
 export function pickLevel(levels: PaintManifest['levels'], viewMpp: number): number {
-  let best = levels[0].z;
-  for (const l of levels) if (l.mpp <= viewMpp * MPP_SLACK && l.z > best) best = l.z;
-  return best;
+  let best: PaintManifest['levels'][number] | undefined;
+  for (const l of levels) if (l.mpp <= viewMpp * MPP_SLACK && (!best || l.z > best.z)) best = l;
+  if (best) return best.z;
+  return levels.reduce((a, l) => (l.mpp < a.mpp ? l : a), levels[0]).z;
 }
 
 /**

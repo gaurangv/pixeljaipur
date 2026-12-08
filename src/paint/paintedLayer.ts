@@ -183,7 +183,9 @@ export class PaintedLayer {
     const levels = this.manifest.levels.length;
     for (const c of this.cellsFor(v)) {
       const e = this.entry(`${c.z}/${c.cx}_${c.cy}`);
-      g.imageSmoothingEnabled = c.size < this.manifest.cell - 0.5; // smooth only when shrinking
+      // Painted mode renders at screen resolution (main.ts applyPaintedRes), so the painting is
+      // smoothed whether it is shrunk or enlarged; blocky nearest upscaling only looked right at 3 px texels.
+      g.imageSmoothingEnabled = true;
       g.imageSmoothingQuality = 'high';
       if (e?.img) {
         g.drawImage(e.img, c.x, c.y, c.size, c.size);
@@ -195,7 +197,7 @@ export class PaintedLayer {
         const parent = this.cache.get(`${c.z + up}/${Math.floor(c.cx / k)}_${Math.floor(c.cy / k)}`);
         if (!parent?.img) continue;
         const s = this.manifest.cell / k;
-        g.imageSmoothingEnabled = false;
+        g.imageSmoothingEnabled = true;
         g.drawImage(parent.img, (c.cx % k) * s, (c.cy % k) * s, s, s, c.x, c.y, c.size, c.size);
         break;
       }

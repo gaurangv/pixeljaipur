@@ -40,6 +40,11 @@ const ATLAS_W = 1024;
 const FLAG_F1 = 0.5;
 
 const ctrlDir = resolve('data/paint/sprites/controls');
+/** Alpha source: the keyed mask of a cell-by-cell painting (sprite_cells.ts join) when it exists, else the render mask. */
+const maskPath = (id: string) => {
+  const keyed = resolve('data/paint/sprites/illustration', `${id}-mask.png`);
+  return source === 'illustration' && existsSync(keyed) ? keyed : resolve(ctrlDir, `${id}-mask.png`);
+};
 const srcPath = (id: string) => (source === 'controls' ? resolve(ctrlDir, `${id}-colour.png`) : resolve('data/paint/sprites/illustration', `${id}.png`));
 const outDir = source === 'controls' ? resolve('data/paint/sprites/placeholder') : resolve('data/paint-sprites');
 const reportDir = source === 'controls' ? outDir : resolve('data/paint/sprites/illustration');
@@ -129,7 +134,7 @@ try {
           return x1 < 0 ? null : { x0, y0, x1, y1 };
         });
       },
-      { mask: uri(resolve(ctrlDir, `${s.id}-mask.png`)), size: SHEET_PX, cells: s.cells },
+      { mask: uri(maskPath(s.id)), size: SHEET_PX, cells: s.cells },
     );
     s.cells.forEach((c, i) => {
       const b = boxes[i];
@@ -182,7 +187,7 @@ try {
         g.imageSmoothingQuality = 'high';
         for (const p of parts) g.drawImage(sheet, p.cx, p.cy, p.cw, p.ch, p.x, p.y, p.w, p.h);
       },
-      { src: uri(srcPath(s.id)), mask: uri(resolve(ctrlDir, `${s.id}-mask.png`)), size: SHEET_PX, parts: mine },
+      { src: uri(srcPath(s.id)), mask: uri(maskPath(s.id)), size: SHEET_PX, parts: mine },
     );
   }
   const webp = await page.evaluate(() => (window as any).pjAtlas.toDataURL('image/webp', 0.92) as string);

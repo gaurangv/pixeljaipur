@@ -31,6 +31,14 @@ describe('painted layer maths', () => {
     for (const l of LEVELS) if (l.mpp >= MPP) expect(manifest.levels[pick(l.mpp)].mpp).toBeLessThanOrEqual(l.mpp * 1.02);
   });
 
+  it('uses the 2x upscaled level (z = -1) for views finer than level 0, when it exists', () => {
+    const levels = [...manifest.levels, { z: -1, mpp: MPP / 2, cells: 1 }];
+    expect(pickLevel(levels, 0.11)).toBe(-1);
+    expect(pickLevel(levels, 0.05)).toBe(-1); // finer than every level: the finest
+    expect(pickLevel(levels, 0.165)).toBe(0);
+    expect(pickLevel(levels, 0.33)).toBe(1);
+  });
+
   it('places level-0 cells 1:1 on whole texels where the grid tile was rendered', () => {
     // A view of exactly one grid tile, as export_controls.ts rendered it (centre = tile target).
     const { right, up } = cameraBasis(0);

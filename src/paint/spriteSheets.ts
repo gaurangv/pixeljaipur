@@ -1,5 +1,8 @@
-import type { PaletteKey } from '../render/palette';
+import { palette, type PaletteKey } from '../render/palette';
 import type { VehicleKind } from '../actors/sim';
+
+/** Everything with sprite sheets: the vehicles and cows, plus pedestrians and the Hawa Mahal pigeons. */
+export type SpriteKind = VehicleKind | 'person' | 'pigeon';
 
 /*
  * Painted actors (?painted=1): sprite sheet definitions. Pure data + maths, no three.js; shared by
@@ -25,14 +28,54 @@ export const CELL_PX = 256;
 export const COLS = SHEET_PX / CELL_PX;
 export const CELLS_PER_SHEET = COLS * COLS;
 
-/**
- * Metres per sheet px. Small kinds: an e-rickshaw (the tallest small kind, 1.8 m roof, 2.8 m long)
- * reaches ~2.35 m up-screen from its ground point, under the cell's 3.07 m half-height. Large kinds:
- * the 10 m bus reaches 5.16 m sideways and 5.09 m up, under 5.76 m.
- */
-export const SPRITE_MPP = { small: 0.024, large: 0.045 } as const;
+/** Box size of each kind's model, metres (length along the heading, width, height). */
+export const KIND_DIMS: Record<SpriteKind, [number, number, number]> = {
+  auto: [2.6, 1.35, 1.7],
+  eRickshaw: [2.8, 1.3, 1.8],
+  cycleRickshaw: [2.4, 1.15, 1.7],
+  scooter: [1.7, 0.6, 1.7],
+  bus: [10, 2.5, 2.9],
+  camelCart: [6, 1.7, 2.7],
+  cow: [1.9, 0.6, 1.6],
+  person: [0.3, 0.46, 1.73],
+  pigeon: [0.68, 0.48, 0.45], // both poses: wings folded, and raised (render.ts PIGEON_MODELS)
+};
 
-export const HEADINGS: Record<VehicleKind, 16 | 32> = {
+/** Share of a cell the largest heading's on-screen box fills (little bare ground left to repaint). */
+export const FILL = 0.75;
+
+/**
+ * On-screen box (rot-0 screen metres, x right, y up) of a kind's model at a heading, relative to its
+ * ground point. Rot-0 camera basis (camera.ts cameraBasis(0)): right = (0.7071, 0, -0.7071),
+ * up = (-0.3536, 0.866, -0.3536) in three.js (x east, y up, z = -north).
+ */
+export function screenBox(kind: SpriteKind, deg: number): { x0: number; x1: number; y0: number; y1: number } {
+  const [L, W, H] = KIND_DIMS[kind];
+  const hx = Math.cos((deg * Math.PI) / 180), hy = Math.sin((deg * Math.PI) / 180);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const a of [-L / 2, L / 2])
+    for (const l of [-W / 2, W / 2])
+      for (const h of [0, H]) {
+        const x = a * hx - l * hy, y = a * hy + l * hx; // data frame
+        const sx = Math.SQRT1_2 * (x + y);
+        const sy = 0.35355 * (y - x) + 0.86603 * h;
+        x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+      }
+  return { x0, x1, y0, y1 };
+}
+
+/** Metres per sheet px for a kind: its largest on-screen box over all headings fills FILL of a cell. */
+export function kindMpp(kind: SpriteKind): number {
+  const n = HEADINGS[kind];
+  let m = 0;
+  for (let k = 0; k < n; k++) {
+    const b = screenBox(kind, headingDeg(n, k));
+    m = Math.max(m, b.x1 - b.x0, b.y1 - b.y0);
+  }
+  return m / (CELL_PX * FILL);
+}
+
+export const HEADINGS: Record<SpriteKind, 8 | 16 | 32> = {
   auto: 16,
   eRickshaw: 16,
   cycleRickshaw: 16,
@@ -40,11 +83,13 @@ export const HEADINGS: Record<VehicleKind, 16 | 32> = {
   cow: 16,
   bus: 32,
   camelCart: 32,
+  person: 8,
+  pigeon: 8,
 };
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
-/** Heading offset (degrees) for n headings: the grid bearing modulo the step (9° for 16 and 32). */
+/** Heading offset (degrees) for n headings: the grid bearing modulo the step (9° for 16 and 32, 31.5° for 8). */
 export const headingOffsetDeg = (n: number) => mod(GRID_DEG, 360 / n);
 
 /** Heading k of n, degrees CCW from east, in [0, 360). */
@@ -81,14 +126,74 @@ const TWO_OUTFITS: ReadonlySet<VehicleKind> = new Set(['eRickshaw', 'cycleRicksh
 const ONE_OUTFIT: ReadonlySet<VehicleKind> = new Set(['scooter']);
 
 export interface Variant {
-  /** e.g. `auto-0`, `eRickshaw-1b`, `scooter-3`, `cow-2` */
+  /** e.g. `auto-0`, `eRickshaw-1b`, `scooter-3`, `cow-2`, `person-4`, `pigeon-f` */
   id: string;
-  kind: VehicleKind;
-  /** index into render.ts PAINT[kind] */
+  kind: SpriteKind;
+  /** index into render.ts PAINT[kind] (0 for people and pigeons) */
   paint: number;
   /** rider / passenger cloth, or null when the model has no 'cloth' parts */
   outfit: 'a' | 'b' | null;
+  /** people: index into render.ts OUTFITS; pigeons: the pose (render.ts PIGEON_MODELS) */
+  look?: number;
+  pose?: PigeonPose;
 }
+
+/**
+ * People: 8 representative outfits (indices into render.ts OUTFITS: 0-7 saris, 8-9 kurta-pyjama,
+ * 10-45 shirt + trousers (10 + 3·cloth + legs), 46-49 safa turbans) with the words the painter
+ * gets. Shirts are 36 of the 50 outfits, so they get 4 of the 8. Every walker's outfit maps to the
+ * nearest of these (personLookFor).
+ */
+export const PERSON_LOOKS: { outfit: number; desc: string }[] = [
+  { outfit: 4, desc: 'a red sari' },
+  { outfit: 2, desc: 'a turquoise sari' },
+  { outfit: 8, desc: 'a white kurta pyjama' },
+  { outfit: 47, desc: 'a white kurta and a red turban' },
+  { outfit: 19, desc: 'a white shirt and blue trousers' },
+  { outfit: 11, desc: 'a saffron shirt and khaki trousers' },
+  { outfit: 18, desc: 'a blue shirt and grey trousers' },
+  { outfit: 37, desc: 'a red shirt and blue trousers' },
+];
+
+/** Pigeon poses: `s` wings folded (perched, or between wing beats), `f` wings raised (flying). */
+export type PigeonPose = 's' | 'f';
+export const PIGEON_POSES: PigeonPose[] = ['s', 'f'];
+
+type Outfit = readonly [PaletteKey, PaletteKey, PaletteKey];
+/** sari (one colour head to toe), kurta (one colour, hair), turban (white, cloth head), shirt + trousers */
+export function outfitCategory([legs, torso, head]: Outfit): 'sari' | 'kurta' | 'turban' | 'shirt' {
+  if (legs === torso && torso === head) return 'sari';
+  if (legs === torso && head === 'hair') return 'kurta';
+  if (head !== 'hair') return 'turban';
+  return 'shirt';
+}
+const rgb = (k: PaletteKey) => [(palette[k] >> 16) & 255, (palette[k] >> 8) & 255, palette[k] & 255];
+const outfitDist = (a: Outfit, b: Outfit) => {
+  let d = 0;
+  for (let i = 0; i < 3; i++) {
+    const p = rgb(a[i]), q = rgb(b[i]);
+    d += (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
+  }
+  return d;
+};
+
+/**
+ * Index into PERSON_LOOKS for an outfit (render.ts OUTFITS[look]): the nearest look of the same
+ * kind of dress (sari / kurta / turban / shirt), by colour; ties go to the lower index.
+ */
+export function personLookFor(outfits: readonly Outfit[], look: number): number {
+  const o = outfits[look % outfits.length];
+  const cat = outfitCategory(o);
+  const same = PERSON_LOOKS.map((_, i) => i).filter((i) => outfitCategory(outfits[PERSON_LOOKS[i].outfit]) === cat);
+  let best = -1, bd = Infinity;
+  for (const i of same.length ? same : PERSON_LOOKS.map((_, i) => i)) {
+    const d = outfitDist(o, outfits[PERSON_LOOKS[i].outfit]);
+    if (d < bd) (bd = d), (best = i);
+  }
+  return best;
+}
+export const personVariant = (i: number) => `person-${i}`;
+export const pigeonVariant = (pose: PigeonPose) => `pigeon-${pose}`;
 
 /**
  * The sprite variant a vehicle uses, from the same random draws that colour its 3D model
@@ -116,6 +221,8 @@ export function allVariants(): Variant[] {
         const v = variantFor(kind, p, c);
         out.set(v.id, v);
       }
+  for (let i = 0; i < PERSON_LOOKS.length; i++) out.set(personVariant(i), { id: personVariant(i), kind: 'person', paint: 0, outfit: null, look: PERSON_LOOKS[i].outfit });
+  for (const pose of PIGEON_POSES) out.set(pigeonVariant(pose), { id: pigeonVariant(pose), kind: 'pigeon', paint: 0, outfit: null, pose });
   return [...out.values()];
 }
 
@@ -135,11 +242,14 @@ export interface SheetCell {
 
 export interface SheetDef {
   id: string;
-  kind: VehicleKind;
+  kind: SpriteKind;
   variant: string;
   paint: number;
   outfit: 'a' | 'b' | null;
-  /** headings of the kind (16 or 32) */
+  /** people: render.ts OUTFITS index; pigeons: pose */
+  look?: number;
+  pose?: PigeonPose;
+  /** headings of the kind (8, 16 or 32) */
   n: number;
   mpp: number;
   cells: SheetCell[];
@@ -147,25 +257,33 @@ export interface SheetDef {
 
 /**
  * Sheets of a variant: one sheet of 16 cells, or two for 32 headings (`-h0` even headings, `-h1`
- * odd ones, so one half alone already covers every direction at 22.5°).
+ * odd ones, so one half alone already covers every direction at 22.5°). 8 headings: one sheet with
+ * 8 cells (the top two rows; the rest of the sheet is never painted).
  */
 export function sheetsFor(v: Variant): SheetDef[] {
   const n = HEADINGS[v.kind];
-  const mpp = n === 32 ? SPRITE_MPP.large : SPRITE_MPP.small;
-  const halves = n / CELLS_PER_SHEET;
+  const mpp = kindMpp(v.kind);
+  const halves = Math.max(1, n / CELLS_PER_SHEET);
+  const perSheet = Math.min(n, CELLS_PER_SHEET);
   return Array.from({ length: halves }, (_, half) => {
     const cells: SheetCell[] = [];
-    for (let c = 0; c < CELLS_PER_SHEET; c++) {
+    for (let c = 0; c < perSheet; c++) {
       const k = halves === 1 ? c : 2 * c + half;
       const x = (c % COLS) * CELL_PX;
       const y = Math.floor(c / COLS) * CELL_PX;
-      cells.push({ k, deg: headingDeg(n, k), x, y, w: CELL_PX, h: CELL_PX, ax: x + CELL_PX / 2, ay: y + CELL_PX / 2 });
+      // Ground point placed so this heading's on-screen box sits centred in the cell.
+      const deg = headingDeg(n, k);
+      const b = screenBox(v.kind, deg);
+      const ax = x + CELL_PX / 2 - Math.round((b.x0 + b.x1) / 2 / mpp);
+      const ay = y + CELL_PX / 2 + Math.round((b.y0 + b.y1) / 2 / mpp);
+      cells.push({ k, deg, x, y, w: CELL_PX, h: CELL_PX, ax, ay });
     }
-    return { id: halves === 1 ? v.id : `${v.id}-h${half}`, kind: v.kind, variant: v.id, paint: v.paint, outfit: v.outfit, n, mpp, cells };
+    const extra = v.look !== undefined ? { look: v.look } : v.pose ? { pose: v.pose } : {};
+    return { id: halves === 1 ? v.id : `${v.id}-h${half}`, kind: v.kind, variant: v.id, paint: v.paint, outfit: v.outfit, ...extra, n, mpp, cells };
   });
 }
 
-/** All sprite sheets (20): ids are file names under data/paint/sprites/. */
+/** All sprite sheets (20 vehicle and cow sheets, 8 people, 2 pigeons): ids are file names under data/paint/sprites/. */
 export const SHEETS: SheetDef[] = allVariants().flatMap(sheetsFor);
 export const sheetById = (id: string) => SHEETS.find((s) => s.id === id);
 
