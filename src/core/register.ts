@@ -18,6 +18,9 @@ import { soundSystem } from '../audio';
 // --- p2-weather imports ---
 import { createWeather } from '../sky/weather';
 
+// --- p4-hills imports ---
+import { createHills } from '../hills/system';
+
 export function registerSystems(): System[] {
   return [
     // --- p2-daycycle system ---
@@ -31,5 +34,8 @@ export function registerSystems(): System[] {
 
     // --- p2-weather system ---
     createWeather(),
+
+    // --- p4-hills system ---
+    createHills(),
   ];
 }

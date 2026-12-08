@@ -258,6 +258,50 @@ export const palette = {
   puddleSheen: 0xc4d6e0, // sky glint on a puddle
   // --- end Weather (p2-weather) ---
 
+  // --- Hills (p4-hills): add hills / Nahargarh / Jal Mahal colours below this line only ---
+  // Terrain (one colour per low-poly face)
+  hillPlain: 0xb09c76, // dry plain beyond the walls (a touch greener than the city ground)
+  hillPlainDark: 0xa08c68,
+  hillPlainLight: 0xbfac86,
+  hillScrub: 0x8f8a58, // dhok scrub on the Aravalli slopes: dusty olive
+  hillScrubDark: 0x75754a, // folds and north faces
+  hillScrubLight: 0xa49c66,
+  hillRock: 0xa48a70, // bare quartzite on steep faces
+  hillRockDark: 0x8a705c,
+  hillRockLight: 0xbca58a, // the sunlit crest
+  hillLakeBed: 0x5a6450, // under the water (barely seen)
+  hillTree: 0x5f7038, // scattered scrub trees on the hills
+  hillTreeDark: 0x4a5a2e,
+  // Nahargarh: ochre-buff stone walls, the cream-ochre Madhavendra Bhawan
+  fortStone: 0xcfa66c,
+  fortStoneShade: 0xa98551,
+  fortMerlon: 0xe0bf86,
+  fortPalace: 0xe8c890,
+  fortPalaceShade: 0xcfae78,
+  fortTrim: 0xf4e9d4,
+  fortOpening: 0x5a3a2c,
+  fortRoof: 0xd8c09a,
+  fortDome: 0xeedcb8,
+  // Jal Mahal: warm buff sandstone, lime-white trim, the dark tide line
+  jalStone: 0xd8a878,
+  jalStoneShade: 0xb98a5e,
+  jalTrim: 0xf2e2c6,
+  jalDome: 0xe9c896,
+  jalOpening: 0x4e3026,
+  jalWet: 0x7c6a52,
+  jalGarden: 0x7a9250, // the roof garden on the terrace
+  // Man Sagar: water by time of day (unlit) and the reflection tint multiplied onto mirrored colours
+  waterNoon: 0x6c97a2,
+  waterGolden: 0x8a9ca8,
+  waterDusk: 0x55598e,
+  waterNight: 0x1a2244,
+  reflectNoon: 0xa8bcc0,
+  reflectGolden: 0xe6b49a,
+  reflectDusk: 0xa48ab8,
+  reflectNight: 0x404a80,
+  waterRipple: 0xd6e4e8, // light ripple lines on the water
+  // --- end Hills (p4-hills) ---
+
   // Lines
   outline: 0x3a2622, // 1 px depth-edge outline (warm dark brown, never pure black)
 
