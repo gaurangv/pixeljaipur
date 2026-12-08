@@ -40,6 +40,7 @@ attributions below; keep the three in step.
 
 ## Audio
 
+- `public/assets/audio/*.mp3` and `public/assets/audio/generated.json`: all recordings below are ElevenLabs output (Sound Effects and Music), commercial use under the project owner's paid plan; provenance in generated.json.
 - public/assets/audio/bazaar-crowd-evening.mp3, traffic-hum-india.mp3, pigeons-cooing.mp3, morning-birds-india.mp3, crickets-night.mp3 (ambient loops): ElevenLabs Sound Effects (eleven_text_to_sound_v3), generated 2026-12-05, commercial use under the project owner's paid ElevenLabs plan. Prompts in public/assets/audio/generated.json.
 - public/assets/audio/auto-rickshaw-horn-1..4.mp3, temple-bells-aarti-1..2.mp3, pigeons-takeoff-1..3.mp3 (one-shots): ElevenLabs Sound Effects (eleven_text_to_sound_v3), generated 2026-12-05, commercial use under the project owner's paid ElevenLabs plan. Prompts in public/assets/audio/generated.json.
 - public/assets/audio/temple-bell-single-1..3.mp3, chai-seller-call-1..4.mp3, dog-barking-distant-1..3.mp3 (scheduled takes): ElevenLabs Sound Effects (eleven_text_to_sound_v3), generated 2026-12-05, commercial use under the project owner's paid ElevenLabs plan. Prompts in public/assets/audio/generated.json.
