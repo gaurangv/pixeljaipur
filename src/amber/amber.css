@@ -1,0 +1,80 @@
+/* Amber island UI (p4-amber). Colours: palette CSS variables only (src/ui/theme.ts). */
+.pj-amber-btn {
+  pointer-events: auto;
+  padding: 7px 11px;
+  font: 700 12px/1 ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  color: var(--pj-outline);
+  background: var(--pj-amber-stone-light);
+  border: 2px solid var(--pj-outline);
+  box-shadow: 3px 3px 0 var(--pj-outline);
+  cursor: pointer;
+  z-index: 5;
+  min-height: 32px;
+}
+.pj-amber-btn:hover,
+.pj-amber-btn:focus-visible {
+  background: var(--pj-marigold);
+  outline: none;
+}
+/* City: "Ride to Amber" under the search box. */
+.pj-amber-ride {
+  position: fixed;
+  top: 54px;
+  left: 12px;
+}
+/* Island: back to the city, top-left; the place title next to it. */
+.pj-amber-back {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+}
+.pj-amber-title {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  font: 700 13px/1.2 ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  color: var(--pj-outline);
+  background: var(--pj-lime-white);
+  border: 2px solid var(--pj-outline);
+  box-shadow: 3px 3px 0 var(--pj-outline);
+  text-align: center;
+  pointer-events: none;
+  z-index: 4;
+}
+.pj-amber-title small {
+  display: block;
+  font-weight: 400;
+  font-size: 11px;
+}
+/* During the ride: skip button, bottom centre. */
+.pj-amber-skip {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+@media (max-width: 600px) {
+  .pj-amber-ride {
+    top: 50px;
+    left: 8px;
+  }
+  .pj-amber-back {
+    top: 8px;
+    left: 8px;
+  }
+  .pj-amber-title {
+    top: 52px;
+    left: 8px;
+    transform: none;
+  }
+  .pj-amber-skip {
+    bottom: 96px;
+  }
+}
+@media (pointer: coarse) {
+  .pj-amber-btn {
+    min-height: 44px;
+  }
+}

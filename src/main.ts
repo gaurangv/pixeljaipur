@@ -29,7 +29,11 @@ import { Search, type SearchEntry } from './ui/search';
 import { Minimap, type MinimapData } from './ui/minimap';
 import type { Place } from './ui/places';
 import { applyTheme } from './ui/theme';
-import { hashWriter, parseHash } from './ui/urlState';
+import { formatHash, hashWriter, parseHash } from './ui/urlState';
+// --- p4-amber: Amber island scene (?scene=amber); the island itself is lazy-loaded ---
+import { AMBER_VIEW, parseScene } from './amber/params';
+import { AMBER_PLACES } from './amber/places';
+import { rideButton } from './amber/rideButton';
 import { bounds, buildBase } from './world/base';
 import { buildDressing } from './world/dressing';
 import type { Pt } from './world/geometry';
@@ -68,6 +72,8 @@ import type { FootprintCollection } from './world/footprints';
  *   film    1 = video frames (scripts/video.ts): canvas only, live systems (traffic moves), no
  *           render loop; window.__pjFilm.step(dt, x, y) advances world + camera and renders.
  *           speed=<game s per real s> runs the clock (e.g. through dusk)
+ *   scene   amber = the Amber Fort / Maota Lake island (src/amber), lazy-loaded; ride=play arrives by
+ *           jeep, ride=0..1 freezes the ride (screenshots). The city #hash is left alone for "Back".
  *   sprites <sheet id> (with shot=1): one sprite sheet for scripts/paint/export_sprites.ts: plain
  *           ground, one model per heading at its cell centre (src/paint/spriteSheets.ts), rot 0
  */
@@ -76,6 +82,9 @@ const num = (key: string) => {
   const v = Number(params.get(key));
   return params.has(key) && Number.isFinite(v) ? v : undefined;
 };
+/** p4-amber: `?scene=amber` builds the island instead of the city (src/amber/scene.ts). */
+const sceneParams = parseScene(params);
+const amberScene = sceneParams.scene === 'amber';
 
 /*
  * Detail zoom (src/render/zoomLevels.ts): the wheel/pinch steps through levels that change
@@ -116,10 +125,11 @@ const defaultView = (() => {
   const th = (hawa.facingDeg * Math.PI) / 180;
   return { zoom: defaultZoom, x: hawa.anchor[0] + 12 * Math.cos(th), y: hawa.anchor[1] + 12 * Math.sin(th), rot: 0 };
 })();
-const fromHash = parseHash(location.hash) ?? {};
-const view = { ...defaultView, ...fromHash };
+// The island ignores (and never rewrites) the city hash, so "Back" returns to the city view.
+const fromHash = amberScene ? {} : (parseHash(location.hash) ?? {});
+const view = { ...(amberScene ? AMBER_VIEW : defaultView), ...fromHash };
 
-const initialLevel = clampLevel(num('level') ?? (fromHash.zoom !== undefined ? levelFromHashZoom(fromHash.zoom) : DEFAULT_LEVEL));
+const initialLevel = clampLevel(num('level') ?? (fromHash.zoom !== undefined ? levelFromHashZoom(fromHash.zoom) : amberScene ? AMBER_VIEW.zoom : DEFAULT_LEVEL));
 const state = {
   level: initialLevel,
   mpp: fixedMode ? (num('mpp') ?? 0.33) : mppForLevel(initialLevel),
@@ -142,7 +152,7 @@ if (spriteSheet) {
   state.target.set(0, 0, 0);
 }
 // Painted city (rot 0 only). Created before the first frame; a missing pyramid disables it.
-const painted = params.get('painted') === '1' && !paintMode ? createPaintedLayer(params, () => (dirty = true)) : null;
+const painted = params.get('painted') === '1' && !paintMode && !amberScene ? createPaintedLayer(params, () => (dirty = true)) : null;
 if (painted) state.rot = 0;
 /**
  * Painted mode renders at screen resolution: same ground per CSS px as the level, but 1 texel per
@@ -160,7 +170,7 @@ applyPaintedRes();
 // The painting draws its own outlines; the depth outline would double them (outline=1 forces it).
 const outline = painted ? params.get('outline') === '1' : params.get('outline') !== '0' && !paintMode;
 const seed = Math.round(num('seed') ?? 1);
-const places = ((cityMode && cityPlaces) || placesData).places as unknown as Place[];
+const places = amberScene ? AMBER_PLACES : (((cityMode && cityPlaces) || placesData).places as unknown as Place[]);
 const placeById = new Map(places.map((p) => [p.id, p]));
 const initialPlace = params.get('card') ?? fromHash.place ?? null;
 
@@ -173,7 +183,7 @@ if (filmMode && (num('speed') ?? 0) > 0) {
   clock.setMode('running');
 }
 const events = new EventBus();
-const systems = new Systems(registerSystems().filter((s) => !paintMode || s.id === 'daycycle'));
+const systems = new Systems(registerSystems().filter((s) => (!paintMode && !amberScene) || s.id === 'daycycle'));
 let ctx: WorldContext | null = null;
 let cityPools: InstancePools | undefined;
 
@@ -295,7 +305,7 @@ const pins = new Pins(overlay, places, (id, opener) => openPlace(id, opener));
 
 const writeHash = hashWriter();
 const saveView = () => {
-  if (shotMode) return;
+  if (shotMode || amberScene) return;
   writeHash({ zoom: fixedMode ? state.zoom : state.level, x: state.target.x, y: -state.target.z, rot: state.rot, place: card.openId ?? undefined });
 };
 
@@ -550,7 +560,7 @@ window.addEventListener('resize', () => {
 });
 window.addEventListener('hashchange', () => {
   const v = parseHash(location.hash);
-  if (!v) return;
+  if (!v || amberScene) return;
   if (v.zoom !== undefined) {
     if (fixedMode) state.zoom = Math.min(MAX_ZOOM, Math.max(1, v.zoom));
     else setLevel(levelFromHashZoom(v.zoom));
@@ -634,6 +644,36 @@ async function startCity(index: CityIndex) {
   addStatic(buildLandmarks(landmarkPlacements, LANDMARKS, (owner, batches) => pools.add(owner, batches)));
 }
 
+/** p4-amber: the Amber island (lazy chunk). It lends main's camera, controls and day cycle. */
+async function startAmberScene() {
+  const { startAmber } = await import('./amber/scene');
+  const system = startAmber(
+    {
+      target: state.target,
+      overlay,
+      shot: shotMode,
+      reducedMotion,
+      seed,
+      addStatic,
+      setBounds: (b) => {
+        panBounds = b;
+        clampTarget(state.target);
+      },
+      setLevel: (l) => {
+        if (!fixedMode && l !== state.level) {
+          setLevel(l);
+          resize();
+        }
+        dirty = true;
+      },
+      flyTo,
+      invalidate: () => (dirty = true),
+    },
+    sceneParams,
+  );
+  systems.add(system);
+}
+
 /** `?sprites=<sheet>`: plain ground and one model per heading, each ground point on its cell centre. */
 let spriteGround: Mesh | null = null;
 /** Rot-0 screen metres (x right, y up) to the ground point (data metres) that projects there. */
@@ -683,6 +723,10 @@ async function start() {
   let slice: FootprintCollection = { type: 'FeatureCollection', features: [] };
   let specs: ShopHouseSpec[] = [];
   try {
+    if (amberScene) {
+      await startAmberScene();
+      throw 'city'; // skip the city paths below
+    }
     if (cityMode && cityIndex) {
       await startCity(cityIndex);
       throw 'city'; // skip the single-slice path below
@@ -706,7 +750,7 @@ async function start() {
     if (err !== 'city') console.error('[pixeljaipur] slice failed to load', err);
   }
   window.__pjCity = cityMode ? () => ({ loaded: chunks?.loadedIds.length ?? 0, busy: chunks?.busy ?? false, buildMs }) : undefined;
-  if (!shotMode) {
+  if (!shotMode && !amberScene) {
     const entries: SearchEntry[] = [
       ...places.map((p) => ({ label: p.name, hint: p.nameHi ?? undefined, x: p.anchor[0], y: p.anchor[1], placeId: p.id })),
       ...((cityMode && cityIndex?.names) || []).map((n) => ({ label: n.name, hint: 'Street', x: n.at[0], y: n.at[1] })),
@@ -749,13 +793,15 @@ async function start() {
   staticsDirty = true;
   systems.update(0, clock.now(), ctx);
   if (painted && shotMode) await painted.ready(paintView());
-  if (!shotMode && !paintMode && hasPainting()) new PaintedToggle(overlay, !!painted);
+  if (!shotMode && !paintMode && !amberScene && hasPainting()) new PaintedToggle(overlay, !!painted);
   // Launch UI (p4-launch): zoom/rotate buttons + About panel. `?shot=1&ui=1` builds it for screenshots.
   if ((!shotMode || params.get('ui') === '1') && !paintMode && !filmMode) {
     const nav = new ViewControls(overlay, { zoom: (s) => zoomBy(s), rotate: rotateBy, canRotate: !painted });
     const about = new About(document.body);
     nav.add(about.button);
     if (params.get('about') === '1') about.open();
+    // p4-amber: "Ride to Amber" (the city hash rides along for the way back).
+    if (!amberScene) rideButton(overlay, () => formatHash({ zoom: fixedMode ? state.zoom : state.level, x: state.target.x, y: -state.target.z, rot: state.rot }), reducedMotion);
   }
   sun.shadow.needsUpdate = true;
   renderer.shadowMap.needsUpdate = true;
