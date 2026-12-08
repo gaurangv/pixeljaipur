@@ -74,7 +74,8 @@ if (go && todo.length) {
 }
 
 // Split every cached upscale into z = -1 cells (free; also after a pyramid rebuild).
-const ready = z0.filter((f) => existsSync(cached(f)));
+// Cells without an AI upscale (e.g. a failed call) get a plain 2x enlargement, so z = -1 has no holes.
+const ready = z0;
 if (!ready.length) process.exit(0);
 const outDir = resolve(pyr, '-1');
 mkdirSync(outDir, { recursive: true });
@@ -119,7 +120,7 @@ try {
         }
         return out;
       },
-      { big: `data:image/png;base64,${readFileSync(cached(f)).toString('base64')}`, orig: `data:image/webp;base64,${readFileSync(resolve(pyr, '0', f)).toString('base64')}` },
+      { big: existsSync(cached(f)) ? `data:image/png;base64,${readFileSync(cached(f)).toString('base64')}` : `data:image/webp;base64,${readFileSync(resolve(pyr, '0', f)).toString('base64')}`, orig: `data:image/webp;base64,${readFileSync(resolve(pyr, '0', f)).toString('base64')}` },
     );
     parts.forEach((url, q) => {
       if (!url) return;
