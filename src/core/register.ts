@@ -21,6 +21,9 @@ import { createWeather } from '../sky/weather';
 // --- p4-hills imports ---
 import { createHills } from '../hills/system';
 
+// --- feat-kites imports ---
+import { createKites } from '../actors/kites';
+
 export function registerSystems(): System[] {
   return [
     // --- p2-daycycle system ---
@@ -37,5 +40,8 @@ export function registerSystems(): System[] {
 
     // --- p4-hills system ---
     createHills(),
+
+    // --- feat-kites system ---
+    createKites(),
   ];
 }

@@ -5,7 +5,7 @@ import { unitBox } from '../world/instancing';
 import type { Crowd } from './crowd';
 import type { Flock } from './pigeons';
 import type { TrafficSim, VehicleKind } from './sim';
-import { personLookFor, personVariant, pigeonVariant, variantFor, type PigeonPose, type SpriteKind } from '../paint/spriteSheets';
+import { KITE_COLOURS, personLookFor, personVariant, pigeonVariant, variantFor, type KitePose, type PigeonPose, type SpriteKind } from '../paint/spriteSheets';
 
 /*
  * Rendering for the actors: three InstancedMeshes of unit boxes (vehicles + cows, people,
@@ -126,10 +126,77 @@ export const PIGEON_MODELS: Record<PigeonPose, Part[]> = {
   ],
 };
 
-/** The box model a sprite sheet draws (people in their outfit, pigeons in their pose). */
-export function spriteModel(s: { kind: SpriteKind; look?: number; pose?: PigeonPose }): Part[] {
+/**
+ * Kite shape, screen metres in the kite's own plane (x right, y up from its centre). Exaggerated
+ * like the vehicle lamps: a real patang is ~0.5 m across, which is under 2 texels at 0.33 m/px.
+ * src/actors/kites.ts draws the same diamond as a camera-facing quad; the sprite model below
+ * builds it from boxes for the painter.
+ */
+export const KITE = {
+  /** half the diagonal (the diamond is a square on its corner) */
+  half: 2.0,
+  /** paper tail below the bottom corner */
+  tail: 1.0,
+  /** banking pose: roll, radians */
+  bank: 0.4,
+} as const;
+const COS30 = Math.cos(Math.PI / 6);
+/** Height of the kite's centre above its sprite ground point (model metres; the tail end is near 0). */
+export const KITE_CENTRE_H = (KITE.half + KITE.tail) / COS30;
+/** Tail colour: white paper tails, red on a white kite. */
+export const kiteTail = (colour: number): PaletteKey => (KITE_COLOURS[colour] === 'kiteWhite' ? 'kiteRed' : 'kiteWhite');
+
+const kiteCache = new Map<string, Part[]>();
+/**
+ * Kite sprite model (`?sprites=kite-*`): the diamond as rows of thin boxes facing the camera
+ * (the sheet draws it at KITE_FACING_DEG, so `along` points at the camera and `lat` is screen
+ * right), a bamboo spine, and a zig-zag paper tail. Heights are divided by cos 30° so the boxes
+ * show the same screen size as the runtime quad. `bank` rolls the diamond (and spine) by KITE.bank.
+ */
+export function kiteModel(colour: number, pose: KitePose): Part[] {
+  const key = `${colour}${pose}`;
+  const hit = kiteCache.get(key);
+  if (hit) return hit;
+  const paper = KITE_COLOURS[colour % KITE_COLOURS.length];
+  const th = pose === 'bank' ? KITE.bank : 0;
+  const c = Math.cos(th), sn = Math.sin(th);
+  const a = KITE.half;
+  const out: Part[] = [];
+  const ROWS = 22;
+  const dy = (2 * a) / ROWS; // screen rows; the rolled diamond's height is shorter, rows outside it stay empty
+  const yLo = -a;
+  for (let r = 0; r < ROWS; r++) {
+    const y = yLo + (r + 0.5) * dy;
+    // x interval where the rolled diamond |u| + |v| <= a covers this row (u, v: the kite's own axes)
+    let x0 = Infinity, x1 = -Infinity;
+    for (let x = -a; x <= a + 1e-9; x += 0.01) {
+      const u = x * c + y * sn, v = -x * sn + y * c;
+      if (Math.abs(u) + Math.abs(v) <= a) (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x));
+    }
+    if (x1 - x0 < 0.04) continue;
+    const z = (KITE.tail + a + y - dy / 2) / COS30;
+    out.push([0, (x0 + x1) / 2, z, 0.04, dy / COS30, x1 - x0, paper]);
+    // spine along the kite's own vertical axis: x = -y tan(th)
+    const sx = th ? (-y * sn) / c : 0;
+    if (Math.abs(sx) <= x1 - 0.05 && sx >= x0 + 0.05 && Math.abs(y) < a * c - 0.05) out.push([0.03, sx, z, 0.03, dy / COS30, 0.07, 'kiteSpar']);
+  }
+  // tail: three paper bits zig-zagging down from the bottom corner (rolled), hanging straight down
+  const bx = a * sn, by = -a * c; // bottom corner, screen
+  const tail = kiteTail(colour);
+  for (let i = 0; i < 3; i++) {
+    const h = KITE.tail / 3;
+    const y = by - (i + 1) * h;
+    out.push([0.01, bx + (i % 2 ? 0.09 : -0.09), (KITE.tail + a + y) / COS30, 0.03, (h * 0.85) / COS30, 0.2 - i * 0.03, tail]);
+  }
+  kiteCache.set(key, out);
+  return out;
+}
+
+/** The box model a sprite sheet draws (people in their outfit, pigeons in their pose, kites in colour and pose). */
+export function spriteModel(s: { kind: SpriteKind; look?: number; pose?: PigeonPose; paint?: number; kitePose?: KitePose }): Part[] {
   if (s.kind === 'person') return personModel(OUTFITS[s.look ?? 0]);
   if (s.kind === 'pigeon') return PIGEON_MODELS[s.pose ?? 's'];
+  if (s.kind === 'kite') return kiteModel(s.paint ?? 0, s.kitePose ?? 'flat');
   return MODELS[s.kind];
 }
 

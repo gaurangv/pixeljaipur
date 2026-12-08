@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
-import { CLOTH, OUTFITS, PAINT, spriteModel } from '../src/actors/render';
+import { CLOTH, KITE_CENTRE_H, OUTFITS, PAINT, kiteTail, spriteModel } from '../src/actors/render';
 import type { VehicleKind } from '../src/actors/sim';
 import { cameraBasis } from '../src/render/camera';
 import {
@@ -15,6 +15,10 @@ import {
   headingIndex,
   headingOffsetDeg,
   nearestAvailable,
+  KITE_COLOURS,
+  KITE_COLOUR_WORDS,
+  KITE_FACING_DEG,
+  kiteVariant,
   outfitCategory,
   personLookFor,
   sheetPxToScreen,
@@ -71,11 +75,11 @@ describe('headings', () => {
 });
 
 describe('sheets', () => {
-  it('has 30 sheets with unique ids, cells inside the 1024 px sheet, anchors on cell centres', () => {
-    expect(SHEETS).toHaveLength(30);
+  it('has 42 sheets with unique ids, cells inside the 1024 px sheet, anchors on cell centres', () => {
+    expect(SHEETS).toHaveLength(42);
     expect(new Set(SHEETS.map((s) => s.id)).size).toBe(SHEETS.length);
     for (const s of SHEETS) {
-      expect(s.cells).toHaveLength(s.n === 8 ? 8 : 16);
+      expect(s.cells).toHaveLength(s.n === 1 ? 1 : s.n === 8 ? 8 : 16);
       for (const c of s.cells) {
         expect(c.x).toBeGreaterThanOrEqual(0);
         expect(c.y).toBeGreaterThanOrEqual(0);
@@ -210,6 +214,47 @@ describe('people and pigeons', () => {
       expect(Math.max(...m.map((q) => q[2] + q[4]))).toBeLessThanOrEqual(0.45);
       expect(Math.max(...m.map((q) => Math.abs(q[1]) + q[5] / 2)) * 2).toBeLessThanOrEqual(0.48 + 1e-9);
     }
+  });
+});
+
+describe('kites', () => {
+  it('has 6 colours x 2 poses, one camera-facing cell each (12 cells)', () => {
+    const kites = SHEETS.filter((s) => s.kind === 'kite');
+    expect(kites.map((s) => s.id)).toEqual(KITE_COLOURS.flatMap((_, c) => [`kite-${c}f`, `kite-${c}b`]));
+    expect(kites.flatMap((s) => s.cells)).toHaveLength(12);
+    for (const s of kites) {
+      expect(s.n).toBe(1);
+      expect(s.cells[0].deg).toBe(KITE_FACING_DEG);
+      expect(s.cells[0].x).toBe(0);
+      expect(s.cells[0].y).toBe(0);
+      expect(s.variant).toBe(kiteVariant(s.paint, s.kitePose!));
+    }
+    expect(KITE_COLOUR_WORDS).toHaveLength(KITE_COLOURS.length);
+    // camera-facing: every direction picks the one cell
+    for (const deg of [0, 90, 200, 315]) expect(headingIndex(1, ...dir(deg))).toBe(0);
+  });
+
+  it('builds the diamond in the kite colour, banked one way, within the kind box, centre at KITE_CENTRE_H', () => {
+    for (let c = 0; c < KITE_COLOURS.length; c++)
+      for (const pose of ['flat', 'bank'] as const) {
+        const m = spriteModel({ kind: 'kite', paint: c, kitePose: pose });
+        expect(m.filter((p) => p[6] === KITE_COLOURS[c]).length).toBeGreaterThan(10);
+        expect(m.some((p) => p[6] === kiteTail(c))).toBe(true);
+        expect(Math.max(...m.map((p) => p[2] + p[4]))).toBeLessThanOrEqual(5.8);
+        expect(Math.min(...m.map((p) => p[2]))).toBeGreaterThanOrEqual(0);
+        expect(Math.max(...m.map((p) => Math.abs(p[1]) + p[5] / 2)) * 2).toBeLessThanOrEqual(4.1);
+        // the paper rows straddle the centre height
+        const paper = m.filter((p) => p[6] === KITE_COLOURS[c]);
+        const lo = Math.min(...paper.map((p) => p[2])), hi = Math.max(...paper.map((p) => p[2] + p[4]));
+        expect((lo + hi) / 2).toBeCloseTo(KITE_CENTRE_H, 1);
+      }
+    // flat is symmetric, bank leans
+    const lean = (pose: 'flat' | 'bank') => {
+      const top = spriteModel({ kind: 'kite', paint: 0, kitePose: pose }).filter((p) => p[6] === KITE_COLOURS[0]).sort((a, b) => b[2] - a[2])[0];
+      return top[1];
+    };
+    expect(Math.abs(lean('flat'))).toBeLessThan(0.05);
+    expect(Math.abs(lean('bank'))).toBeGreaterThan(0.3);
   });
 });
 

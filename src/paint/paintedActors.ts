@@ -11,7 +11,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three';
-import { PIGEON_MODELS, spriteModel, type SpriteSink } from '../actors/render';
+import { PIGEON_MODELS, kiteModel, spriteModel, type SpriteSink } from '../actors/render';
 import { headingIndex, nearestAvailable, type SpriteKind } from './spriteSheets';
 import type { PaintUniforms } from './paintedLayer';
 
@@ -71,7 +71,7 @@ const quad = new PlaneGeometry(1, 1);
 export function footprintHalf(kind: SpriteKind): [number, number] {
   let a = 0;
   let b = 0;
-  const parts = kind === 'pigeon' ? [...PIGEON_MODELS.s, ...PIGEON_MODELS.f] : spriteModel({ kind });
+  const parts = kind === 'pigeon' ? [...PIGEON_MODELS.s, ...PIGEON_MODELS.f] : kind === 'kite' ? [...kiteModel(0, 'flat'), ...kiteModel(0, 'bank')] : spriteModel({ kind });
   for (const [along, lat, , len, , w] of parts) {
     a = Math.max(a, Math.abs(along) + len / 2);
     b = Math.max(b, Math.abs(lat) + w / 2);
@@ -109,6 +109,34 @@ export function headingTable(cells: Pick<AtlasCell, 'variant' | 'n' | 'k'>[]): M
   return out;
 }
 
+/**
+ * Instance slots after traffic's own, for other systems that draw painted sprites in the same
+ * mesh (rooftop kite flyers and their kites, src/actors/kites.ts), via sharedSprites().
+ */
+export const SHARED_SPRITE_SLOTS = 600;
+
+/** A range of instance slots with its own begin / put / end (traffic's, or the shared one). */
+class SpriteRange implements SpriteSink {
+  count = 0;
+  /** slots used at the last end(): the ones beyond the new count are blanked */
+  private used = 0;
+  constructor(private readonly owner: PaintedActors, readonly offset: number, readonly capacity: number) {}
+  has(variant: string): boolean {
+    return this.owner.has(variant);
+  }
+  begin(): void {
+    this.count = 0;
+  }
+  put(variant: string, x: number, y: number, hx: number, hy: number, z = 0): void {
+    if (this.count < this.capacity && this.owner.write(this.offset + this.count, variant, x, y, hx, hy, z)) this.count++;
+  }
+  end(): void {
+    for (let i = this.count; i < this.used; i++) this.owner.blank(this.offset + i);
+    this.used = this.count;
+    this.owner.flush();
+  }
+}
+
 export class PaintedActors implements SpriteSink {
   readonly mesh: InstancedMesh;
   private readonly table: Map<string, { n: number; cell: Int32Array }>;
@@ -118,16 +146,20 @@ export class PaintedActors implements SpriteSink {
   private readonly attrs: InstancedBufferAttribute[];
   /** per cell: uv rect (0..1, y down), size m, anchor fraction, footprint half length / width */
   private readonly cellData: Float32Array;
-  private count = 0;
+  /** traffic's slots (the SpriteSink methods of this class) and the shared ones after them */
+  private readonly main: SpriteRange;
+  readonly shared: SpriteRange | null;
 
-  constructor(atlas: AtlasJson, texture: Texture, u: PaintUniforms, readonly capacity: number) {
+  constructor(atlas: AtlasJson, texture: Texture, u: PaintUniforms, readonly capacity: number, sharedSlots = 0) {
     this.table = headingTable(atlas.cells);
     this.cellData = new Float32Array(atlas.cells.length * CELL_F);
     atlas.cells.forEach((c, i) => {
       const [a, b] = footprintHalf(c.kind);
       this.cellData.set([c.x / atlas.size.w, c.y / atlas.size.h, c.w / atlas.size.w, c.h / atlas.size.h, c.w * c.mpp, c.h * c.mpp, c.ax / c.w, c.ay / c.h, a, b], i * CELL_F);
     });
-    const n = Math.max(1, capacity);
+    this.main = new SpriteRange(this, 0, capacity);
+    this.shared = sharedSlots > 0 ? new SpriteRange(this, capacity, sharedSlots) : null;
+    const n = Math.max(1, capacity + sharedSlots);
     this.pos = new Float32Array(n * 4);
     this.uv = new Float32Array(n * 4);
     this.size = new Float32Array(n * 4);
@@ -190,16 +222,25 @@ export class PaintedActors implements SpriteSink {
   }
 
   begin(): void {
-    this.count = 0;
+    this.main.begin();
   }
 
   put(variant: string, x: number, y: number, hx: number, hy: number, z = 0): void {
+    this.main.put(variant, x, y, hx, hy, z);
+  }
+
+  end(): void {
+    this.main.end();
+  }
+
+  /** Instance `slot` = the variant's cell at the nearest heading; false if the atlas lacks the variant. */
+  write(slot: number, variant: string, x: number, y: number, hx: number, hy: number, z: number): boolean {
     const t = this.table.get(variant);
-    if (!t || this.count >= this.capacity) return;
+    if (!t) return false;
     const ci = t.cell[headingIndex(t.n, hx, hy)];
     const d = this.cellData;
     const o = ci * CELL_F;
-    const i = this.count++ * 4;
+    const i = slot * 4;
     this.pos[i] = x;
     this.pos[i + 1] = z;
     this.pos[i + 2] = -y;
@@ -212,13 +253,29 @@ export class PaintedActors implements SpriteSink {
     this.size[i + 1] = d[o + 5];
     this.size[i + 2] = d[o + 6];
     this.size[i + 3] = d[o + 7];
+    return true;
   }
 
-  end(): void {
-    this.mesh.count = this.count;
+  /** A zero-size quad (an unused slot below the drawn count). */
+  blank(slot: number): void {
+    this.size[slot * 4] = 0;
+    this.size[slot * 4 + 1] = 0;
+  }
+
+  /** Draw traffic's slots, plus the shared range when anything is in it (blanked gaps in between). */
+  flush(): void {
+    const sh = this.shared;
+    this.mesh.count = sh && sh.count > 0 ? sh.offset + sh.count : this.main.count;
     for (const a of this.attrs) a.needsUpdate = true;
   }
 }
+
+let sharedSink: SpriteSink | null = null;
+/**
+ * Painted mode: the shared sprite slots of the page's PaintedActors (traffic loads it first), or
+ * null when sprites are off. Other systems draw their painted sprites through it (0 draw calls).
+ */
+export const sharedSprites = (): SpriteSink | null => sharedSink;
 
 // The painted atlas is bundled (committed under data/paint-sprites/); the placeholder isn't.
 const bundledJson = Object.values(import.meta.glob('../../data/paint-sprites/atlas.json', { import: 'default', eager: true }))[0] as AtlasJson | undefined;
@@ -256,5 +313,7 @@ export async function loadPaintedActors(params: URLSearchParams, u: PaintUniform
   tex.minFilter = LinearMipmapNearestFilter;
   tex.magFilter = LinearFilter;
   tex.needsUpdate = true;
-  return new PaintedActors(json, tex, u, capacity);
+  const pa = new PaintedActors(json, tex, u, capacity, SHARED_SPRITE_SLOTS);
+  sharedSink = pa.shared;
+  return pa;
 }

@@ -359,6 +359,18 @@ export const palette = {
   reflectNight: 0x404a80,
   waterRipple: 0xd6e4e8, // light ripple lines on the water
   // --- end Hills (p4-hills) ---
+  // --- Kites (feat-kites): add kite colours below this line only ---
+  // Paper kites (patang): saturated so they read against the sky at 3 px texels
+  kiteRed: 0xd8322a,
+  kiteSaffron: 0xf08a1c,
+  kiteMarigold: 0xf5c02a,
+  kiteMagenta: 0xd02a8a,
+  kiteGreen: 0x2f9a48,
+  kiteWhite: 0xf4efe4,
+  kiteSpar: 0x5a3a22, // bamboo spine (sprite models)
+  kiteString: 0x3a3230, // manjha: thin and dark
+  kiteSpool: 0xc89a3a, // the charkhi the kid holds
+  // --- end Kites (feat-kites) ---
 
   // Lines
   outline: 0x3a2622, // 1 px depth-edge outline (warm dark brown, never pure black)
