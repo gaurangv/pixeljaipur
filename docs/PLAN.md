@@ -195,14 +195,14 @@ Pick one or two per phase as stretch goals. Each one teaches something new.
 | --- | --- | --- | --- |
 | Paint the city pink | Scrub to 1876 and watch the pink wash spread street by street from the palace outward | Shader animation, flood-fill over a graph | 4 |
 | Working sundial | Jantar Mantar's shadows show real Jaipur solar time; hover to compare it with IST | Sun maths, shadow maps | 3 |
-| Kite festival mode | On 14 January (Makar Sankranti) the rooftops fill with people and hundreds of kites fight in the sky | Particle systems, simple physics | 2 |
+| Kite festival mode (done, `feat-kites`) | On 14 January (Makar Sankranti) the rooftops fill with people and hundreds of kites fight in the sky | Particle systems, simple physics | 2 |
 | Hawa Mahal breeze | Visualise wind flowing through the 953 windows as drifting pixel streaks | Flow fields | 2 |
 | Festival calendar | Diwali lights on Johari Bazaar, Holi colour clouds, the Gangaur and Teej processions, each triggered by date | Event scheduling, crowd paths | 4 |
 | Miniature-painting filter | A toggle that renders the scene like a Rajasthani miniature: flat colour, gold borders, no perspective | Post-processing shaders | 3 |
 | Sound map | Click any shop to hear it: a tailor's machine, a chai seller, a bangle stall | Raycasting, audio design | 2 |
 | Kathputli show | A tiny puppet show plays in the square at 6 pm with folk music | Sprite animation, timing | 2 |
 | Blue Pottery details | Hand-drawn pixel textures of Jaipur blue pottery on fountains and shop fronts | Pixel-art craft in Aseprite | 1 |
-| Rooftop life | Laundry lines, water tanks, monkeys leaping between roofs, kids flying kites | Procedural decoration | 3 |
+| Rooftop life | Laundry lines, water tanks, monkeys leaping between roofs, kids flying kites (kites done, `feat-kites`) | Procedural decoration | 3 |
 | Night sky | Stars and the Moon at their real positions above Jantar Mantar | Astronomy libraries | 3 |
 | Voice tour | AI-narrated audio tours in English and Hindi | Text-to-speech, timing with camera paths | 4 |
 | Hidden chai cups | Collectible easter eggs tucked around the city, with a counter | Light game design | 4 |
