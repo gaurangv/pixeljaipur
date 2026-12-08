@@ -268,6 +268,54 @@ export const palette = {
   storiesStampFace: 0x9cc9c0, // stamp face: faded turquoise sky behind the pixel Hawa Mahal
   storiesPostmark: 0x3d3f6e, // postmark ink: indigo
   // --- end Stories (p4-stories) ---
+  // --- Amber (p4-amber): add Amber island colours below this line only ---
+  amberStone: 0xe2c08a, // honey-yellow sandstone of the palace walls
+  amberStoneShade: 0xc49d66, // plinths, bands, recessed bays
+  amberStoneLight: 0xf0d6a4, // sunlit parapets and copings
+  amberCream: 0xf3e6c8, // lime-plastered upper pavilions, chhatri domes
+  amberMarble: 0xf7f1e4, // white marble: Diwan-i-Aam roof, Sheesh Mahal colonnade
+  amberRedStone: 0xb9644a, // red sandstone columns of the Diwan-i-Aam
+  amberOpening: 0x4e3226, // arches and windows in shade
+  amberMirror: 0xc9d8e2, // Sheesh Mahal mirror work glinting between the columns
+  amberFrescoGreen: 0x5f8f5a, // Ganesh Pol painted facade
+  amberFrescoBlue: 0x3f6f9a,
+  amberFrescoRed: 0xb5473a,
+  amberFrescoGold: 0xd8a63c,
+  amberRampart: 0xbfa27a, // rubble-stone ramparts on the ridge (greyer than the palace)
+  amberRampartShade: 0x9c8260,
+  amberRampartTop: 0xd2b88f, // walkway and merlon tops
+  amberJaigarh: 0xb08a6a, // Jaigarh's redder walls on the summit
+  amberHillScrub: 0x8d8a55, // Aravalli scrub (dry olive)
+  amberHillDry: 0xa8935e, // bare dry slope
+  amberHillRock: 0x9a8064, // exposed rock
+  amberHillRockDark: 0x7d6650,
+  amberGrass: 0x7f9a4e, // watered lake shore and garden lawns
+  amberEarth: 0x9b7650, // island sides: earth strata
+  amberEarthDark: 0x7d5c3e,
+  amberEarthLight: 0xb48d62,
+  amberRockUnder: 0x6e5644, // the hanging rock under the floating island
+  amberSaffron: 0xe8902a, // Kesar Kyari saffron beds
+  amberHedge: 0x4f7438, // clipped bed borders
+  amberMustard: 0xd8bf3e, // mustard fields along Amer Road
+  amberField: 0xa3a05a, // fallow / green fields
+  amberRoad: 0x6e6660, // road asphalt (as the city's)
+  amberRoadLine: 0xe2dccd,
+  amberVerge: 0xc4a77c, // dusty road shoulders
+  amberJeep: 0x5d6b3a, // olive Amer jeep
+  amberJeepTop: 0xe4dcc4, // canvas hood
+  amberElephant: 0x8e8580, // painted elephant (grey)
+  amberElephantCloth: 0xc23b30, // its red saddle cloth
+  // Maota Lake per sun preset (unlit: water mirrors the sky)
+  amberWaterNoon: 0x5a97a2,
+  amberWaterGolden: 0x7d9c9a,
+  amberWaterDusk: 0x6a5f9a,
+  amberWaterNight: 0x1e2648,
+  amberRippleNoon: 0xa9d0cc,
+  amberRippleGolden: 0xf0c49a,
+  amberRippleDusk: 0xd890b0,
+  amberRippleNight: 0x4a5a90,
+  amberGlow: 0xffc767, // fort lit at night
+  // --- end Amber (p4-amber) ---
 
   // Lines
   outline: 0x3a2622, // 1 px depth-edge outline (warm dark brown, never pure black)
