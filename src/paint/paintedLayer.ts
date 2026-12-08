@@ -12,7 +12,7 @@ import {
   type Camera,
 } from 'three';
 import { palette } from '../render/palette';
-import { pickLevel, visibleCells, type CellPlacement, type PaintManifest, type PaintView } from './paintMath';
+import { boundaryClipPaths, pickLevel, visibleCells, type CellPlacement, type PaintManifest, type PaintView } from './paintMath';
 
 /*
  * Painted city base layer (`?painted=1`, rot 0 only).
@@ -68,6 +68,8 @@ export class PaintedLayer {
   private readonly cache = new Map<string, Entry>();
   private readonly canvas = document.createElement('canvas');
   private readonly g: CanvasRenderingContext2D;
+  /** Walled-city boundary (data metres): the painting is clipped to it. */
+  boundary: [number, number][] | null = null;
   private lastKey = '';
   private dirty = true;
 
@@ -180,6 +182,17 @@ export class PaintedLayer {
     this.uniforms.uPjSize.value.set(v.w, v.h);
     const g = this.g;
     g.clearRect(0, 0, v.w, v.h);
+    // Only paint inside the walled city: the edge tiles invented buildings on the ground plate
+    // beyond it, where the pixel city has none (boundaryClipPaths).
+    g.save();
+    if (this.boundary) {
+      g.beginPath();
+      for (const ring of boundaryClipPaths(this.boundary, v)) {
+        ring.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+        g.closePath();
+      }
+      g.clip('nonzero');
+    }
     const levels = this.manifest.levels.length;
     for (const c of this.cellsFor(v)) {
       const e = this.entry(`${c.z}/${c.cx}_${c.cy}`);
@@ -202,16 +215,19 @@ export class PaintedLayer {
         break;
       }
     }
+    g.restore();
     this.uniforms.tPjPaint.value.needsUpdate = true;
   }
 }
 
 /** The painted layer for `?painted=1` (dev: `?paintsrc=controls`), or null with a console note. */
-export function createPaintedLayer(params: URLSearchParams, onLoad: () => void): PaintedLayer | null {
+export function createPaintedLayer(params: URLSearchParams, onLoad: () => void, boundary: [number, number][] | null = null): PaintedLayer | null {
   if (!manifest) {
     console.info('[pixeljaipur] painted=1: no painted pyramid in data/paint-pyramid/illustration/, showing the 3D city');
     return null;
   }
   const dev = import.meta.env.DEV ? (params.get('paintsrc') ?? undefined) : undefined;
-  return new PaintedLayer(manifest, onLoad, dev && /^[a-z0-9-]+$/.test(dev) ? dev : undefined);
+  const layer = new PaintedLayer(manifest, onLoad, dev && /^[a-z0-9-]+$/.test(dev) ? dev : undefined);
+  layer.boundary = boundary;
+  return layer;
 }

@@ -156,7 +156,7 @@ if (spriteSheet) {
   state.target.set(0, 0, 0);
 }
 // Painted city (rot 0 only). Created before the first frame; a missing pyramid disables it.
-const painted = params.get('painted') === '1' && !paintMode && !amberScene ? createPaintedLayer(params, () => (dirty = true)) : null;
+const painted = params.get('painted') === '1' && !paintMode && !amberScene ? createPaintedLayer(params, () => (dirty = true), cityMode && cityIndex ? (cityIndex.boundary as [number, number][]) : null) : null;
 if (painted) state.rot = 0;
 /**
  * Painted mode renders at screen resolution: same ground per CSS px as the level, but 1 texel per

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { cameraBasis } from '../src/render/camera';
 import { LEVELS } from '../src/render/zoomLevels';
-import { pickLevel, visibleCells, type PaintManifest } from '../src/paint/paintMath';
+import { boundaryClipPaths, CLIP_HEIGHTS, CLIP_MARGIN, pickLevel, visibleCells, type PaintManifest } from '../src/paint/paintMath';
 import { cityGrid, MPP, SIZE, STEP } from '../scripts/paint/grid';
 
 const grid = cityGrid();
@@ -73,5 +73,36 @@ describe('painted layer maths', () => {
     }
     const far = visibleCells(manifest, { ...v, mpp: 4.0 }, 4);
     expect(far[0].size).toBeCloseTo((512 * 2.64) / 4.0, 6);
+  });
+});
+
+describe('painted underlay clip to the city boundary', () => {
+  const ring: [number, number][] = [[-100, -100], [100, -100], [100, 100], [-100, 100]];
+  // A view centred on the origin, 1 m per texel, 600 x 400 texels.
+  const v = { cx: 0, cy: 0, mpp: 1, w: 600, h: 400 };
+
+  it('maps the boundary to canvas px with the rot-0 basis (ground ring first)', () => {
+    const rings = boundaryClipPaths(ring, v);
+    expect(rings).toHaveLength(CLIP_HEIGHTS.length);
+    // Corner (100, 100) grown by the margin along the diagonal: screen x = 0.7071 * (x + y).
+    const g = 100 + CLIP_MARGIN / Math.SQRT2;
+    const [x, y] = rings[0][2];
+    expect(x).toBeCloseTo(300 + Math.SQRT1_2 * 2 * g, 3);
+    expect(y).toBeCloseTo(200, 3); // y - x = 0 on that corner, h = 0
+  });
+
+  it('keeps the centre inside and lifts the higher rings up the screen', () => {
+    const rings = boundaryClipPaths(ring, v);
+    const inside = (pt: [number, number], poly: [number, number][]) => {
+      let c = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i], [xj, yj] = poly[j];
+        if (yi > pt[1] !== yj > pt[1] && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) c = !c;
+      }
+      return c;
+    };
+    expect(inside([300, 200], rings[0])).toBe(true);
+    expect(inside([300, 200 + 300], rings[0])).toBe(false);
+    expect(rings[3][0][1]).toBeLessThan(rings[0][0][1]); // 45 m up = higher on the canvas (smaller y)
   });
 });

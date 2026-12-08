@@ -83,3 +83,46 @@ export function visibleCells(m: PaintManifest, v: PaintView, z: number): CellPla
   }
   return out;
 }
+
+/** Heights (m) at which the boundary is drawn for the clip: buildings rise up-screen past the ground line. */
+export const CLIP_HEIGHTS = [0, 15, 30, 45];
+/** The clip ring is grown this far outward so the wall's outer face isn't shaved. */
+export const CLIP_MARGIN = 3;
+
+/**
+ * Canvas-px clip rings for the painted underlay (rot 0): the city boundary (data metres, x east /
+ * y north) grown by CLIP_MARGIN, drawn at each of CLIP_HEIGHTS. Their union keeps the painting
+ * inside the walled city (incl. tall buildings at its far edge) and drops the painted spill beyond
+ * it, where the edge tiles invented buildings on the bare ground plate. Screen basis as
+ * spriteSheets.ts screenBox; canvas mapping as visibleCells.
+ */
+export function boundaryClipPaths(ring: [number, number][], v: PaintView): [number, number][][] {
+  const pts = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring.slice(0, -1) : ring;
+  const n = pts.length;
+  if (n < 3) return [];
+  // Signed area (CCW > 0) tells which side is outward.
+  let area = 0;
+  for (let i = 0; i < n; i++) area += pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1];
+  const out = area > 0 ? 1 : -1;
+  const grown = pts.map((p, i) => {
+    const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+    // Averaged outward normal of the two edges at this vertex.
+    const e1 = [p[0] - a[0], p[1] - a[1]], e2 = [b[0] - p[0], b[1] - p[1]];
+    const n1 = [e1[1], -e1[0]], n2 = [e2[1], -e2[0]];
+    const l1 = Math.hypot(n1[0], n1[1]) || 1, l2 = Math.hypot(n2[0], n2[1]) || 1;
+    let nx = n1[0] / l1 + n2[0] / l2, ny = n1[1] / l1 + n2[1] / l2;
+    const ln = Math.hypot(nx, ny) || 1;
+    nx = (nx / ln) * out;
+    ny = (ny / ln) * out;
+    return [p[0] + nx * CLIP_MARGIN, p[1] + ny * CLIP_MARGIN] as [number, number];
+  });
+  const left = (v.cx - v.w / 2) * v.mpp;
+  const top = (v.cy + v.h / 2) * v.mpp;
+  return CLIP_HEIGHTS.map((h) =>
+    grown.map(([x, y]) => {
+      const sx = Math.SQRT1_2 * (x + y);
+      const sy = 0.35355 * (y - x) + 0.86603 * h;
+      return [(sx - left) / v.mpp, (top - sy) / v.mpp] as [number, number];
+    }),
+  );
+}
