@@ -27,7 +27,7 @@ describe('describeRoof', () => {
     for (let seed = 1; seed <= 60; seed++) {
       const s = describeShopHouse(L, seed)!;
       const r = describeRoof(s, seed);
-      const pts = [r.mumty?.at, r.dish, r.laundry?.a, r.laundry?.b, ...r.tanks.map((t) => t.at)].filter(Boolean) as [number, number][];
+      const pts = [r.mumty?.at, ...r.dishes, r.laundry?.a, r.laundry?.b, ...r.tanks.map((t) => t.at)].filter(Boolean) as [number, number][];
       for (const [x, y] of pts) expect(pointInRing(x, y, ring)).toBe(true);
     }
   });
@@ -36,7 +36,7 @@ describe('describeRoof', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const r = describeRoof(describeShopHouse(kiosk, seed)!, seed);
       expect(r.mumty).toBeNull();
-      expect(r.dish).toBeNull();
+      expect(r.dishes).toEqual([]);
       expect(r.laundry).toBeNull();
     }
   });

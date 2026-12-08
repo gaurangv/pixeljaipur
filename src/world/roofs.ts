@@ -1,4 +1,5 @@
 import { CylinderGeometry, Group, Matrix4, Quaternion, Vector3 } from 'three';
+import { dishCount } from './blockTypes';
 import type { PaletteKey } from '../render/palette';
 import { pointInRing, type Pt } from './geometry';
 import { Batch, buildPooled, unitBox, unitCylinder } from './instancing';
@@ -20,8 +21,15 @@ export interface RoofSpec {
   axis: Pt;
   mumty: { at: Pt; w: number; d: number; h: number } | null;
   tanks: { at: Pt; onMumty: boolean }[];
-  dish: Pt | null;
+  /** Satellite dishes (Generator v2: most multi-storey roofs have one). */
+  dishes: Pt[];
   laundry: { a: Pt; b: Pt; colours: PaletteKey[] } | null;
+}
+
+function ringArea(r: Pt[]): number {
+  let a = 0;
+  for (let i = 0; i < r.length - 1; i++) a += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1];
+  return a / 2;
 }
 
 function centroid(ring: Pt[]): Pt {
@@ -49,8 +57,10 @@ function onRoof(spec: ShopHouseSpec, [x, y]: Pt, margin = 0): boolean {
 /** Shared geometry (one instance pool per geometry when streaming chunks). */
 const tankGeo = unitCylinder;
 
-/** Shared geometry (one instance pool per geometry when streaming chunks). */
-const dishGeo = new CylinderGeometry(0.5, 0.12, 0.18, 8);
+/** Shared geometry (one instance pool per geometry when streaming chunks): a shallow dish bowl, 1 m across. */
+const dishGeo = new CylinderGeometry(0.5, 0.1, 0.16, 10, 1);
+/** Tilt of the dish axis from vertical, towards the south (radians). */
+const DISH_TILT = 0.95;
 
 export function describeRoof(spec: ShopHouseSpec, worldSeed = 1): RoofSpec {
   const rng = rngFor(`roof:${spec.id}`, worldSeed);
@@ -70,7 +80,7 @@ export function describeRoof(spec: ShopHouseSpec, worldSeed = 1): RoofSpec {
   const c = centroid(ring);
   const along = (p: Pt, t: number, s = 0): Pt => [p[0] + axis[0] * t + across[0] * s, p[1] + axis[1] * t + across[1] * s];
 
-  const roof: RoofSpec = { axis, mumty: null, tanks: [], dish: null, laundry: null };
+  const roof: RoofSpec = { axis, mumty: null, tanks: [], dishes: [], laundry: null };
   if (spec.levels < 2) {
     // Kiosks: maybe one tank, nothing else.
     if (onRoof(spec, c, 0.8) && chance(rng, 0.3)) roof.tanks.push({ at: c, onMumty: false });
@@ -85,7 +95,8 @@ export function describeRoof(spec: ShopHouseSpec, worldSeed = 1): RoofSpec {
     const at = tries.find((p) => onRoof(spec, p, 2.2));
     if (at) roof.mumty = { at, ...MUMTY };
   }
-  const nTanks = int(rng, 0, 3);
+  // Almost every roof has a black tank; big (haveli) roofs one more.
+  const nTanks = [1, 1, 2, 3][int(rng, 0, 3)] + (spec.type === 'haveli' ? 1 : 0);
   for (let i = 0; i < nTanks; i++) {
     if (roof.mumty && i === 0) {
       roof.tanks.push({ at: along(roof.mumty.at, range(rng, -0.6, 0.6)), onMumty: true });
@@ -94,9 +105,11 @@ export function describeRoof(spec: ShopHouseSpec, worldSeed = 1): RoofSpec {
     const at = along(c, range(rng, -0.4, 0.4) * best, range(rng, -2, 2));
     if (onRoof(spec, at, 0.9)) roof.tanks.push({ at, onMumty: false });
   }
-  if (chance(rng, 0.3)) {
-    const at = along(c, range(rng, -0.35, 0.35) * best, range(rng, -1.5, 1.5));
-    if (onRoof(spec, at, 0.8)) roof.dish = at;
+  const nDish = dishCount(rng, spec.levels, Math.abs(ringArea(ring)));
+  for (let i = 0; i < nDish; i++) {
+    // dishes sit out towards the parapet, clear of the stair room
+    const at = along(c, range(rng, -0.45, 0.45) * best, range(rng, -2.5, 2.5));
+    if (onRoof(spec, at, 0.8) && (!roof.mumty || Math.hypot(at[0] - roof.mumty.at[0], at[1] - roof.mumty.at[1]) > 2.4)) roof.dishes.push(at);
   }
   if (best > 6 && chance(rng, 0.18)) {
     const mid = along(c, 0, range(rng, -1.5, 1.5));
@@ -117,6 +130,15 @@ function oriented(at: Pt, y: number, axis: Pt, sx: number, sy: number, sz: numbe
   return new Matrix4().compose(new Vector3(at[0], y + sy / 2, -at[1]), q, new Vector3(sx, sy, sz));
 }
 
+/** Dish bowl (1 m across) at `at`, centre height y: yaw to azimuth ~170° (data: just east of south), tilted up. */
+const DISH_YAW = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.17);
+const DISH_Q = DISH_YAW.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), DISH_TILT));
+function dishMatrix(at: Pt, y: number): Matrix4 {
+  return new Matrix4().compose(new Vector3(at[0], y, -at[1]), DISH_Q, new Vector3(1.25, 1.1, 1.25));
+}
+/** Feed arm in the dish's own frame: a thin box sticking out of the bowl along its axis (+y). */
+const ARM = new Matrix4().compose(new Vector3(0, 0.38, 0.05), new Quaternion(), new Vector3(0.05, 0.6, 0.05));
+
 export function buildRoofs(specs: ShopHouseSpec[], worldSeed = 1): Group {
   const shade = new Map<PaletteKey, Batch>(); // parapets + mumtys match their building
   const byShade = (k: PaletteKey) => {
@@ -128,22 +150,26 @@ export function buildRoofs(specs: ShopHouseSpec[], worldSeed = 1): Group {
   const capMuted = new Batch('roof:capMuted', unitBox, 'limeWhiteShade');
   const door = new Batch('roof:door', unitBox, 'terracottaDeep', false);
   const tank = new Batch('roof:tank', tankGeo, 'tankBlack');
-  const dish = new Batch('roof:dish', dishGeo, 'dishGrey');
+  const dish = new Batch('roof:dish', dishGeo, 'genDish');
+  const mast = new Batch('roof:mast', unitBox, 'dishGrey', false);
+  const arm = new Batch('roof:arm', unitBox, 'dishGrey', false);
   const post = new Batch('roof:post', unitBox, 'trunk');
   const cloth = Object.fromEntries(LAUNDRY.map((k) => [k, new Batch(`roof:cloth:${k}`, unitBox, k, false)])) as Record<PaletteKey, Batch>;
 
   for (const s of specs) {
-    const ring = s.rings[0];
     const fronts = new Set(s.fronts.map((f) => f.edge));
     // Parapet on every edge; fronts also get a lime-white coping.
-    for (let i = 0; i < ring.length - 1; i++) {
-      const a = ring[i];
-      const b = ring[i + 1];
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (len < 0.6) continue;
-      byShade(s.shade).add(onFace(a, b, len / 2, s.height, len + 0.1, PARAPET_H, 0.22));
-      if (fronts.has(i)) cap.add(onFace(a, b, len / 2, s.height + PARAPET_H, len + 0.2, 0.14, 0.32));
-    }
+    // (and round courtyards / holes too: s.rings[1..], so you can't fall into a haveli court)
+    s.rings.forEach((rg, k) => {
+      for (let i = 0; i < rg.length - 1; i++) {
+        const a = rg[i];
+        const b = rg[i + 1];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (len < 0.6) continue;
+        byShade(s.shade).add(onFace(a, b, len / 2, s.height, len + 0.1, PARAPET_H, 0.22));
+        if (k === 0 && fronts.has(i)) cap.add(onFace(a, b, len / 2, s.height + PARAPET_H, len + 0.2, 0.14, 0.32));
+      }
+    });
 
     const r = describeRoof(s, worldSeed);
     if (r.mumty) {
@@ -158,7 +184,13 @@ export function buildRoofs(specs: ShopHouseSpec[], worldSeed = 1): Group {
       const base = s.height + (t.onMumty && r.mumty ? r.mumty.h + 0.15 : 0);
       tank.add(oriented(t.at, base, r.axis, 1.1, 1.1, 1.1));
     }
-    if (r.dish) dish.add(oriented(r.dish, s.height + 0.6, r.axis, 1, 1, 1, 0.6));
+    for (const d of r.dishes) {
+      // short mast, then the bowl tilted to face south-south-east, with its feed arm
+      mast.add(oriented(d, s.height, r.axis, 0.08, 0.9, 0.08));
+      const m = dishMatrix(d, s.height + 0.75);
+      dish.add(m);
+      arm.add(new Matrix4().multiplyMatrices(m, ARM));
+    }
     if (r.laundry) {
       const { a, b, colours } = r.laundry;
       post.add(oriented(a, s.height, r.axis, 0.08, 1.8, 0.08));
@@ -173,6 +205,6 @@ export function buildRoofs(specs: ShopHouseSpec[], worldSeed = 1): Group {
 
   const group = new Group();
   group.name = 'roofs';
-  for (const m of buildPooled([...shade.values(), cap, capMuted, door, tank, dish, post, ...Object.values(cloth)], 'roofs')) group.add(m);
+  for (const m of buildPooled([...shade.values(), cap, capMuted, door, tank, dish, mast, arm, post, ...Object.values(cloth)], 'roofs')) group.add(m);
   return group;
 }
