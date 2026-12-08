@@ -258,6 +258,17 @@ export const palette = {
   puddleSheen: 0xc4d6e0, // sky glint on a puddle
   // --- end Weather (p2-weather) ---
 
+  // --- Stories (p4-stories): add tours / history / postcard colours below this line only ---
+  storiesLime: 0xeee2c4, // pre-1876 wash: lime-white plaster (history slider)
+  storiesOchre: 0xe0bf82, // pre-1876 wash: ochre / yellow lime
+  storiesPaper: 0xf6ecd6, // postcard card and tour card face
+  storiesInk: 0x4a2e26, // postcard ink and rules
+  storiesBorder: 0xb5684f, // postcard diamond border band (terracotta shade)
+  storiesStamp: 0xc0503a, // stamp accent / Hindi name
+  storiesStampFace: 0x9cc9c0, // stamp face: faded turquoise sky behind the pixel Hawa Mahal
+  storiesPostmark: 0x3d3f6e, // postmark ink: indigo
+  // --- end Stories (p4-stories) ---
+
   // Lines
   outline: 0x3a2622, // 1 px depth-edge outline (warm dark brown, never pure black)
 

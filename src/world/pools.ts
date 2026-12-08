@@ -78,10 +78,35 @@ class Pool {
     this.mesh.instanceColor!.needsUpdate = true;
   }
 
+  /** p4-stories: original matrices of owners moved by transformOwner (restored with null). */
+  readonly saved = new Map<string, Float32Array>();
+
+  transformOwner(owner: string, m: Matrix4 | null): void {
+    const r = this.owners.get(owner);
+    if (!r) return;
+    const arr = this.mesh.instanceMatrix.array as Float32Array;
+    let orig = this.saved.get(owner);
+    if (!m) {
+      if (!orig) return;
+      arr.set(orig, r.start * 16);
+      this.saved.delete(owner);
+    } else {
+      if (!orig) this.saved.set(owner, (orig = arr.slice(r.start * 16, (r.start + r.count) * 16)));
+      const t = new Matrix4();
+      for (let i = 0; i < r.count; i++) {
+        t.fromArray(orig, i * 16).premultiply(m);
+        t.toArray(arr, (r.start + i) * 16);
+      }
+    }
+    // Full upload (no update range: add() in the same frame expects one too).
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
   remove(owner: string): void {
     const r = this.owners.get(owner);
     if (!r) return;
     this.owners.delete(owner);
+    this.saved.delete(owner);
     const mat = this.mesh.instanceMatrix.array as Float32Array;
     const col = this.mesh.instanceColor!.array as Float32Array;
     const end = r.start + r.count;
@@ -126,6 +151,15 @@ export class InstancePools {
 
   remove(owner: string): void {
     for (const p of this.pools.values()) p.remove(owner);
+  }
+
+  /**
+   * p4-stories hook (history slider): premultiply every instance of `owner` by the world-space
+   * matrix `m` (e.g. a y-scale that raises a landmark out of the ground); null restores the
+   * originals. No rebuild, no new draw calls.
+   */
+  transformOwner(owner: string, m: Matrix4 | null): void {
+    for (const p of this.pools.values()) p.transformOwner(owner, m);
   }
 
   /**
