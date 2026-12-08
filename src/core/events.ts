@@ -18,6 +18,11 @@ export interface WorldEvents {
   sunStep: { time: WorldTime; altitudeDeg: number };
   /** The user clicked the ground at a world point (main -> anyone, e.g. pigeons). */
   groundClick: { x: number; y: number };
+  /**
+   * Weather changed (weather -> anyone). `rain` 0..1, wind in m/s (direction it blows FROM,
+   * degrees clockwise from north), `crowd` = share of pedestrians still out (1 = normal).
+   */
+  weather: { kind: string; rain: number; wind: number; windDirDeg: number; crowd: number };
 }
 
 type Handler<K extends keyof WorldEvents> = (payload: WorldEvents[K]) => void;
