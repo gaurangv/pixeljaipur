@@ -1,3 +1,4 @@
+import { CAMERA_DISTANCE } from '../render/camera'; // fog is fitted around the camera's real distance
 import { Color, Fog, type HemisphereLight } from 'three';
 import type { WorldTime } from '../core/clock';
 import type { System, WorldContext } from '../core/systems';
@@ -181,8 +182,8 @@ export function createWeather(): System {
       if (amount > 0.005 && !ctx.paint) {
         const near = 0.25 * amount; // fog share at the bottom of the screen
         const far = 0.7 * amount; // ... and at the top
-        const dBottom = 3000 - 0.866 * 2 * halfH;
-        const dTop = 3000 + 0.866 * 2 * halfH;
+        const dBottom = CAMERA_DISTANCE - 0.866 * 2 * halfH;
+        const dTop = CAMERA_DISTANCE + 0.866 * 2 * halfH;
         const tb = unsmooth(near);
         const tt = unsmooth(far);
         const range = (dTop - dBottom) / (tt - tb);

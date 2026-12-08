@@ -6,7 +6,7 @@ import { OrthographicCamera, Vector3 } from 'three';
  * World axes: +x east, +y up, +z south (three.js is right-handed, y-up).
  */
 export const ELEVATION_DEG = 30;
-const CAMERA_DISTANCE = 6000; // metres back from the target; ortho, so it only affects clipping (the walled city AND the hills beyond it must fit in depth)
+export const CAMERA_DISTANCE = 6000; // metres back from the target; ortho, so it only affects clipping (the walled city AND the hills beyond it must fit in depth)
 
 export interface Basis {
   /** Unit vector the camera looks along. */
