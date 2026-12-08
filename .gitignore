@@ -13,3 +13,4 @@ data/raw/walled.*
 data/build/walled.osm.geojson
 data/paint/
 tests/video/
+data/raw/hills.dem/

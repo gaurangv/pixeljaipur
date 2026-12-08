@@ -1,5 +1,5 @@
 {
-  "_comment": "Places that get info cards. 'wiki' = English Wikipedia title (null = no article; the card uses 'blurb'). 'zone' says where the place is in our data: landmark:<id> | osm:<type>/<id> | roads:<OSM road name> | square:<OSM road name, convex hull> | circle:<x>,<y>,<radius m>. 'priority': higher wins when zones overlap. Blurbs marked review:true are hand-written and need a fact check.",
+  "_comment": "Places that get info cards. 'wiki' = English Wikipedia title (null = no article; the card uses 'blurb'). 'zone' says where the place is in our data: landmark:<id> | osm:<type>/<id> | roads:<OSM road name> | square:<OSM road name, convex hull> | circle:<x>,<y>,<radius m> | hills:<landmark id> (outside the walled slice: build_slice.py skips it, scripts/fetch_hills.py writes it to data/hills/hills.json). 'priority': higher wins when zones overlap. Blurbs marked review:true are hand-written and need a fact check.",
   "places": [
     {
       "id": "hawa-mahal",
@@ -203,6 +203,28 @@
       "height": 14,
       "priority": 3,
       "blurb": "A gate in the south-eastern corner of the city wall, where the road leaves the walled city towards the hills to the east.",
+      "review": true
+    },
+    {
+      "id": "nahargarh-fort",
+      "name": "Nahargarh Fort",
+      "nameHi": "नाहरगढ़ किला",
+      "wiki": "Nahargarh Fort",
+      "zone": "hills:nahargarh",
+      "height": 16,
+      "priority": 4,
+      "blurb": "The fort on the Aravalli ridge above the city, built by Sawai Jai Singh II in 1734 as part of Jaipur's defences, its walls running down the hill to the city wall. Madhavendra Bhawan, the palace inside, was added by Sawai Madho Singh in the 1880s: nine matching suites around a courtyard, one for each queen.",
+      "review": true
+    },
+    {
+      "id": "jal-mahal",
+      "name": "Jal Mahal",
+      "nameHi": "जल महल",
+      "wiki": "Jal Mahal",
+      "zone": "hills:jalMahal",
+      "height": 12,
+      "priority": 4,
+      "blurb": "The Water Palace in the middle of Man Sagar Lake, on the road from Jaipur to Amer. A five-storey sandstone palace whose lower four floors stand under water when the lake is full; only the top floor and its terrace, with domed chhatris at the corners, rise above the surface.",
       "review": true
     }
   ],
