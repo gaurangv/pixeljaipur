@@ -23,7 +23,7 @@ import { cityGrid, pilotTiles } from './grid';
 import { MIN_COVERAGE, paintable, readCoverage } from './coverage';
 import { CELL_IN, cellControl, cellPainted, facingWords } from './sprite_cells';
 import { MODELS, SEEDS, STYLES } from './styles';
-import { PERSON_LOOKS, SHEETS, personVariant } from '../../src/paint/spriteSheets';
+import { KITE_COLOUR_WORDS, PERSON_LOOKS, SHEETS, kiteVariant, personVariant } from '../../src/paint/spriteSheets';
 import { download, FalError, imageRef, run, type ImageMode } from './fal';
 
 const args = process.argv.slice(2);
@@ -72,6 +72,12 @@ const SPRITE_NAMES: Record<string, string> = {
   ...Object.fromEntries(PERSON_LOOKS.map((l, i) => [personVariant(i), `Rajasthani person walking, in ${l.desc}`])),
   'pigeon-s': 'grey city pigeon standing',
   'pigeon-f': 'grey city pigeon flying with wings raised',
+  ...Object.fromEntries(
+    KITE_COLOUR_WORDS.flatMap((w, c) => [
+      [kiteVariant(c, 'flat'), `paper kite (patang), diamond shaped, ${w}, with a small tail`],
+      [kiteVariant(c, 'bank'), `paper kite (patang), diamond shaped, ${w}, with a small tail, tilted to one side as it banks`],
+    ]),
+  ),
 };
 const spriteName = (sh: { variant: string; kind: string }) => SPRITE_NAMES[sh.variant] ?? SPRITE_NAMES[sh.kind] ?? sh.kind;
 if (sprites) {
@@ -92,10 +98,13 @@ if (sprites) {
   // --single: one cell per call (sprite_cells.ts split first), the direction spelled out.
   const single = args.includes('--single');
   const onlyCells = opt('cells')?.map(Number);
-  const singlePrompt = (name: string, deg: number) =>
+  // Kites face the camera: no direction words, no ground.
+  const singlePrompt = (name: string, deg: number, kind: string) =>
     `Repaint this image as a crisp clean vector-like isometric illustration: flat colours with subtle gradients, thin dark outlines, sharp detail. ` +
-    `It shows one ${name}, seen from above at an isometric angle, on plain flat sand-coloured ground. ` +
-    `Its front points toward the ${facingWords(deg)} of the image. Keep it exactly in its place, size and outline, and keep its colours exactly as in the input. ` +
+    (kind === 'kite'
+      ? `It shows one ${name}, facing the viewer, on a plain flat sand-coloured background. `
+      : `It shows one ${name}, seen from above at an isometric angle, on plain flat sand-coloured ground. ` + `Its front points toward the ${facingWords(deg)} of the image. `) +
+    `Keep it exactly in its place, size and outline, and keep its colours exactly as in the input. ` +
     `Keep the ground plain and empty. No buildings, no scenery, no extra objects, no text, no border.`;
   const m1 = {
     ...m,
@@ -108,7 +117,7 @@ if (sprites) {
         sh.cells
           .filter((c) => !onlyCells || onlyCells.includes(c.k))
           .map((c) => ({
-            s: { ...base, prompt: singlePrompt(spriteName(sh), c.deg) },
+            s: { ...base, prompt: singlePrompt(spriteName(sh), c.deg, sh.kind) },
             m: m1,
             p: { id: `${sh.id}-k${c.k}` },
             out: cellPainted(sh.id, c.k),
