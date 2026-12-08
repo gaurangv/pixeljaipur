@@ -726,7 +726,7 @@ function startSprites(sheet: SheetDef) {
     return { x, y, hx: Math.cos(th), hy: Math.sin(th) };
   });
   const cloth = sheet.outfit ? OUTFIT_CLOTH[sheet.outfit] : CLOTH[0];
-  const paint = sheet.kind === 'person' || sheet.kind === 'pigeon' ? 'tyre' : PAINT[sheet.kind][sheet.paint]; // people and pigeons: colours in the model
+  const paint = sheet.kind === 'person' || sheet.kind === 'pigeon' || sheet.kind === 'kite' ? 'tyre' : PAINT[sheet.kind][sheet.paint]; // people, pigeons, kites: colours in the model
   scene.add(modelBoxes(spriteModel(sheet), paint, cloth, at, `sprites:${sheet.kind}`));
 }
 

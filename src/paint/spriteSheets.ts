@@ -1,8 +1,8 @@
 import { palette, type PaletteKey } from '../render/palette';
 import type { VehicleKind } from '../actors/sim';
 
-/** Everything with sprite sheets: the vehicles and cows, plus pedestrians and the Hawa Mahal pigeons. */
-export type SpriteKind = VehicleKind | 'person' | 'pigeon';
+/** Everything with sprite sheets: the vehicles and cows, plus pedestrians, the Hawa Mahal pigeons and rooftop kites. */
+export type SpriteKind = VehicleKind | 'person' | 'pigeon' | 'kite';
 
 /*
  * Painted actors (?painted=1): sprite sheet definitions. Pure data + maths, no three.js; shared by
@@ -39,6 +39,7 @@ export const KIND_DIMS: Record<SpriteKind, [number, number, number]> = {
   cow: [1.9, 0.6, 1.6],
   person: [0.3, 0.46, 1.73],
   pigeon: [0.68, 0.48, 0.45], // both poses: wings folded, and raised (render.ts PIGEON_MODELS)
+  kite: [0.06, 4.1, 5.8], // camera-facing: thickness, width, height with the tail (both poses, render.ts kiteModel)
 };
 
 /** Share of a cell the largest heading's on-screen box fills (little bare ground left to repaint). */
@@ -69,13 +70,13 @@ export function kindMpp(kind: SpriteKind): number {
   const n = HEADINGS[kind];
   let m = 0;
   for (let k = 0; k < n; k++) {
-    const b = screenBox(kind, headingDeg(n, k));
+    const b = screenBox(kind, cellDeg(kind, n, k));
     m = Math.max(m, b.x1 - b.x0, b.y1 - b.y0);
   }
   return m / (CELL_PX * FILL);
 }
 
-export const HEADINGS: Record<SpriteKind, 8 | 16 | 32> = {
+export const HEADINGS: Record<SpriteKind, 1 | 8 | 16 | 32> = {
   auto: 16,
   eRickshaw: 16,
   cycleRickshaw: 16,
@@ -85,6 +86,7 @@ export const HEADINGS: Record<SpriteKind, 8 | 16 | 32> = {
   camelCart: 32,
   person: 8,
   pigeon: 8,
+  kite: 1, // camera-facing: one cell per variant (the pose is part of the variant)
 };
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -94,6 +96,11 @@ export const headingOffsetDeg = (n: number) => mod(GRID_DEG, 360 / n);
 
 /** Heading k of n, degrees CCW from east, in [0, 360). */
 export const headingDeg = (n: number, k: number) => mod(headingOffsetDeg(n) + (k * 360) / n, 360);
+
+/** Kites face the rot-0 camera (data direction south-east): their model's front points at it. */
+export const KITE_FACING_DEG = 315;
+/** The model heading drawn in a cell of a kind's sheet. */
+const cellDeg = (kind: SpriteKind, n: number, k: number) => (kind === 'kite' ? KITE_FACING_DEG : headingDeg(n, k));
 
 /** Nearest heading index (0..n-1) for a direction (hx, hy) in the data frame; wraps around. */
 export function headingIndex(n: number, hx: number, hy: number): number {
@@ -136,6 +143,8 @@ export interface Variant {
   /** people: index into render.ts OUTFITS; pigeons: the pose (render.ts PIGEON_MODELS) */
   look?: number;
   pose?: PigeonPose;
+  /** kites: flat or banking (paint = the colour index into KITE_COLOURS) */
+  kitePose?: KitePose;
 }
 
 /**
@@ -192,6 +201,17 @@ export function personLookFor(outfits: readonly Outfit[], look: number): number 
   }
   return best;
 }
+/**
+ * Kites (src/actors/kites.ts): 6 paper colours x 2 poses, camera-facing. `flat` is the diamond
+ * upright, `bank` the same diamond rolled ~35° (render.ts kiteModel). Ids `kite-<colour><f|b>`.
+ */
+export const KITE_COLOURS: PaletteKey[] = ['kiteRed', 'kiteSaffron', 'kiteMarigold', 'kiteMagenta', 'kiteGreen', 'kiteWhite'];
+/** Painter's words per colour (scripts/paint/paint.ts SPRITE_NAMES). */
+export const KITE_COLOUR_WORDS = ['red', 'saffron orange', 'marigold yellow', 'magenta pink', 'green', 'white'];
+export type KitePose = 'flat' | 'bank';
+export const KITE_POSES: KitePose[] = ['flat', 'bank'];
+export const kiteVariant = (colour: number, pose: KitePose) => `kite-${colour}${pose === 'flat' ? 'f' : 'b'}`;
+
 export const personVariant = (i: number) => `person-${i}`;
 export const pigeonVariant = (pose: PigeonPose) => `pigeon-${pose}`;
 
@@ -223,6 +243,8 @@ export function allVariants(): Variant[] {
       }
   for (let i = 0; i < PERSON_LOOKS.length; i++) out.set(personVariant(i), { id: personVariant(i), kind: 'person', paint: 0, outfit: null, look: PERSON_LOOKS[i].outfit });
   for (const pose of PIGEON_POSES) out.set(pigeonVariant(pose), { id: pigeonVariant(pose), kind: 'pigeon', paint: 0, outfit: null, pose });
+  for (let c = 0; c < KITE_COLOURS.length; c++)
+    for (const kitePose of KITE_POSES) out.set(kiteVariant(c, kitePose), { id: kiteVariant(c, kitePose), kind: 'kite', paint: c, outfit: null, kitePose });
   return [...out.values()];
 }
 
@@ -246,10 +268,11 @@ export interface SheetDef {
   variant: string;
   paint: number;
   outfit: 'a' | 'b' | null;
-  /** people: render.ts OUTFITS index; pigeons: pose */
+  /** people: render.ts OUTFITS index; pigeons: pose; kites: pose (paint = colour) */
   look?: number;
   pose?: PigeonPose;
-  /** headings of the kind (8, 16 or 32) */
+  kitePose?: KitePose;
+  /** headings of the kind (1 for kites, 8, 16 or 32) */
   n: number;
   mpp: number;
   cells: SheetCell[];
@@ -258,7 +281,8 @@ export interface SheetDef {
 /**
  * Sheets of a variant: one sheet of 16 cells, or two for 32 headings (`-h0` even headings, `-h1`
  * odd ones, so one half alone already covers every direction at 22.5°). 8 headings: one sheet with
- * 8 cells (the top two rows; the rest of the sheet is never painted).
+ * 8 cells (the top two rows; the rest of the sheet is never painted). Kites: one cell, top left,
+ * the model facing the camera.
  */
 export function sheetsFor(v: Variant): SheetDef[] {
   const n = HEADINGS[v.kind];
@@ -272,18 +296,18 @@ export function sheetsFor(v: Variant): SheetDef[] {
       const x = (c % COLS) * CELL_PX;
       const y = Math.floor(c / COLS) * CELL_PX;
       // Ground point placed so this heading's on-screen box sits centred in the cell.
-      const deg = headingDeg(n, k);
+      const deg = cellDeg(v.kind, n, k);
       const b = screenBox(v.kind, deg);
       const ax = x + CELL_PX / 2 - Math.round((b.x0 + b.x1) / 2 / mpp);
       const ay = y + CELL_PX / 2 + Math.round((b.y0 + b.y1) / 2 / mpp);
       cells.push({ k, deg, x, y, w: CELL_PX, h: CELL_PX, ax, ay });
     }
-    const extra = v.look !== undefined ? { look: v.look } : v.pose ? { pose: v.pose } : {};
+    const extra = v.look !== undefined ? { look: v.look } : v.pose ? { pose: v.pose } : v.kitePose ? { kitePose: v.kitePose } : {};
     return { id: halves === 1 ? v.id : `${v.id}-h${half}`, kind: v.kind, variant: v.id, paint: v.paint, outfit: v.outfit, ...extra, n, mpp, cells };
   });
 }
 
-/** All sprite sheets (20 vehicle and cow sheets, 8 people, 2 pigeons): ids are file names under data/paint/sprites/. */
+/** All sprite sheets (20 vehicle and cow sheets, 8 people, 2 pigeons, 12 kites): ids are file names under data/paint/sprites/. */
 export const SHEETS: SheetDef[] = allVariants().flatMap(sheetsFor);
 export const sheetById = (id: string) => SHEETS.find((s) => s.id === id);
 
