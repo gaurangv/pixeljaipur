@@ -65,9 +65,11 @@ pixeljaipur/
 - Every new asset gets a line in `public/assets/LICENSES.md`.
 - After visual changes, run the Playwright screenshot script and look at the PNG before calling the task done.
 
-## Status (2026-12-07)
+## Status (2026-12-08)
 
-Phases 0–3 are done. Phase 2's weather and recorded sound landed (ElevenLabs SFX and time-of-day music). Phase 3: all six landmark groups are hand-built (incl. the five bazaar streets and a continuous traced wall), generator v2 and rule heights are in, and the Chandpol → Sanganeri travel check passes (213 ms longest chunk wait). The painted map mode has painted vehicles and cows and a 2x level for close zoom; people and pigeons have their sprite pipeline but wait on a fal.ai top-up to be painted. Phase 4: launch polish is done (About, OG card, mobile/a11y, licences, Cloudflare config, video script); forts, Amber island and stories are next. User-only steps: domain + Cloudflare account, isometriccities submission, social post (see `docs/launch.md`).
+All build work in Phases 0–4 is done and live: the pixel diorama, life (day cycle, weather, traffic, crowds, pigeons, recorded sound and music), the whole walled city with all hand-built landmarks, bazaar streets and a continuous traced wall, generator v2, Nahargarh on the ridge, Jal Mahal, the Amber Fort island with its jeep ride, tours, the history slider, postcards, and launch polish (About, OG card, mobile/a11y, licences, Cloudflare config, dusk video script). The AI-painted map mode (`?painted=1`) has painted vehicles and cows and a 2x level for close zoom.
+
+Left, needing the user (see `docs/launch.md`): buy the domain and connect Cloudflare Pages, send the isometriccities.com submission, post the dusk video, top up fal.ai to paint the people/pigeon sprites (`paint.ts --grid sprites --single --tiles person-0..7,pigeon-s,pigeon-f`, ~$0.48), and check the FLUX.2/fal output licence. Next fixes are in the Backlog (feedback 2026-12-08).
 
 ## Phase 0 — Foundations (about 1 weekend)
 
@@ -167,15 +169,15 @@ Goal: frame the city with its forts, add guided stories, and ship.
 
 **Beyond the walls**
 
-- [ ] Nahargarh Fort on the Aravalli ridge as a backdrop above the city, with its walls snaking along the hills
-- [ ] Jal Mahal floating in Man Sagar Lake, with reflections that change through the day
-- [ ] Amber Fort and Maota Lake as a separate "island" scene reached by a jeep ride along the road
+- [x] Nahargarh Fort on the Aravalli ridge as a backdrop above the city, with its walls snaking along the hills
+- [x] Jal Mahal floating in Man Sagar Lake, with reflections that change through the day
+- [x] Amber Fort and Maota Lake as a separate "island" scene reached by a jeep ride along the road
 
 **Stories**
 
-- [ ] Tours: scripted camera paths with short narration cards, such as "The Pink City in 5 stops" and "A day at Badi Chaupar"
-- [ ] History slider covering 1727 founding, 1799 Hawa Mahal and 1876 pink paint. Buildings fade in or recolour as you scrub.
-- [ ] Postcards: export the current view as a PNG with a stamp, the date and a caption
+- [x] Tours: scripted camera paths with short narration cards, such as "The Pink City in 5 stops" and "A day at Badi Chaupar"
+- [x] History slider covering 1727 founding, 1799 Hawa Mahal and 1876 pink paint. Buildings fade in or recolour as you scrub.
+- [x] Postcards: export the current view as a PNG with a stamp, the date and a caption
 
 **Launch**
 

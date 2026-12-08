@@ -25,6 +25,14 @@ export function credits(): { what: string; parts: Part[] }[] {
       parts: ['© ', { text: 'OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' }, ', Open Database Licence (ODbL).'],
     },
     {
+      what: 'Elevation',
+      parts: [{ text: 'Terrain Tiles', href: 'https://registry.opendata.aws/terrain-tiles/' }, ' (AWS Open Data); SRTM courtesy of the U.S. Geological Survey.'],
+    },
+    {
+      what: 'Weather',
+      parts: [{ text: 'Open-Meteo.com', href: 'https://open-meteo.com/' }, ' (CC BY 4.0), fetched live.'],
+    },
+    {
       what: 'Buildings',
       parts: [
         { text: 'Overture Maps Foundation', href: 'https://docs.overturemaps.org/attribution/' },

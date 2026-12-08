@@ -56,3 +56,7 @@ attributions below; keep the three in step.
 ## Live data (fetched at runtime, never bundled)
 
 - Weather: Open-Meteo (https://open-meteo.com/), CC BY 4.0. Credit in the weather chip tooltip and the About panel.
+
+## Hills (beyond the walls)
+
+- `data/hills/hills.json`: derived from OpenStreetMap (© OpenStreetMap contributors, ODbL) and from Terrain Tiles (Mapzen / AWS Open Data Registry, terrarium tiles; SRTM data courtesy of the U.S. Geological Survey, public domain), built by `scripts/fetch_hills.py`. ODbL.

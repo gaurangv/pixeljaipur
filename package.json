@@ -14,7 +14,8 @@
     "travel": "tsx scripts/travel.ts",
     "data:city": "uv run scripts/fetch_osm.py --slice walled && uv run scripts/fetch_overture.py --slice walled && uv run scripts/fetch_places.py --slice walled && uv run scripts/build_slice.py --slice walled",
     "og": "tsx scripts/og.ts",
-    "video": "tsx scripts/video.ts"
+    "video": "tsx scripts/video.ts",
+    "data:hills": "uv run scripts/fetch_hills.py"
   },
   "dependencies": {
     "suncalc": "^2.1.4",
