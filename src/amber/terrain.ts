@@ -89,23 +89,27 @@ export const lakeD = (x: number, y: number) => {
  * the north-west corner. The lake is a basin below WATER_Y, the road corridor is levelled.
  */
 export function groundHeight(x: number, y: number): number {
-  const t = smooth((y + 32) / 150);
-  let h = 1.2 + 36 * t ** 1.15;
+  // Near-linear climb (steady slope, ~14 deg): steep backslopes would sit at grazing angles from
+  // the far rotations, where the depth outline fills them in solid.
+  const u = Math.min(1, Math.max(0, (y + 32) / 150));
+  const e = 0.12; // rounded ends of the ramp
+  const t = (u < e ? (u * u) / (2 * e) : u > 1 - e ? 1 - e / 2 - ((1 - u) * (1 - u)) / (2 * e) : u - e / 2) / (1 - e / 2);
+  let h = 1.2 + 38 * t;
   // Valley flanks east and west (low in the south, where the road comes in).
-  h += 16 * smoothstep(55, 150, Math.abs(x)) * smooth((y + 70) / 120);
+  h += 10 * smoothstep(35, 112, Math.abs(x)) * smooth((y + 70) / 120);
   // Jaigarh summit.
   const dj = Math.hypot(x - JAIGARH.cx, y - JAIGARH.cy);
-  h += 14 * (1 - smoothstep(10, 70, dj));
+  h += 12 * (1 - smoothstep(5, 85, dj));
   // Rough hillside, none on the flat lake shore.
-  h += (vnoise(x / 26, y / 26) - 0.5) * 7 * smooth((y + 30) / 50);
-  h += (vnoise(x / 9, y / 9, 11) - 0.5) * 1.6 * smooth((y + 20) / 40);
+  h += (vnoise(x / 40, y / 40) - 0.5) * 4 * smooth((y + 30) / 50);
+  h += (vnoise(x / 9, y / 9, 11) - 0.5) * 1.0 * smooth((y + 20) / 40);
   // The palace spur: the slope under the fort never rises above its terraces.
   const fw = (1 - smoothstep(0, 16, Math.max(-74 - x, x - 52, 0))) * (1 - smoothstep(0, 16, Math.max(-28 - y, y - 78, 0)));
-  if (fw > 0) h -= fw * Math.max(0, h - (12 + (y + 24) * 0.16));
+  if (fw > 0) h -= fw * Math.max(0, h - (10 + (y + 24) * 0.12));
   // Lake basin.
   const d = lakeD(x, y);
   if (d < 1.3) h = Math.min(h, -2.2 + 3.4 * smoothstep(0.75, 1.3, d));
-  // Road corridor levelled at 1 m.
+  // Road corridor levelled at the shore level.
   const r = roadDistance(x, y);
   if (r < 16) h = 1 + (h - 1) * smoothstep(6, 16, r);
   return h;
@@ -176,11 +180,36 @@ export interface IslandGrid {
   x0: number;
   y0: number;
   inside: Uint8Array;
-  /** Corner heights, (nx + 1) x (ny + 1). */
+  /** Flat (stepped) height of each cell, nx x ny. */
   h: Float32Array;
 }
 
-/** Sample the island on its grid: which cells are inside, and the corner heights. */
+/** Height of one contour step, and the level the shore flats and the road sit on. */
+export const STEP = 2;
+export const SHORE = 1.2;
+
+/**
+ * The ground is terraced in STEP-high layers, like a contour-cut diorama: every surface is
+ * flat or vertical. (Smooth back-slopes at the far rotations would sit at grazing angles,
+ * where the depth outline fills them in solid.) Lake bed below the water stays as it is.
+ */
+export function stepHeight(h: number): number {
+  if (h < 0.3) return Math.min(h, -0.6);
+  if (h < SHORE + STEP) return SHORE;
+  return SHORE + Math.floor((h - SHORE) / STEP) * STEP;
+}
+
+/** The surface height at a data point: the flat top of the grid cell it falls in. */
+export function surfaceHeight(x: number, y: number): number {
+  const c = ISLAND.cell;
+  const nx = Math.ceil((2 * ISLAND.rx) / c);
+  const ny = Math.ceil((2 * ISLAND.ry) / c);
+  const i = Math.floor((x + nx * c * 0.5) / c);
+  const j = Math.floor((y + ny * c * 0.5) / c);
+  return stepHeight(groundHeight(-nx * c * 0.5 + (i + 0.5) * c, -ny * c * 0.5 + (j + 0.5) * c));
+}
+
+/** Sample the island on its grid: which cells are inside, and each cell's stepped height. */
 export function islandGrid(): IslandGrid {
   const c = ISLAND.cell;
   const nx = Math.ceil((2 * ISLAND.rx) / c);
@@ -188,18 +217,24 @@ export function islandGrid(): IslandGrid {
   const x0 = -nx * c * 0.5;
   const y0 = -ny * c * 0.5;
   const inside = new Uint8Array(nx * ny);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) inside[j * nx + i] = onIsland(x0 + (i + 0.5) * c, y0 + (j + 0.5) * c) ? 1 : 0;
-  const h = new Float32Array((nx + 1) * (ny + 1));
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) h[j * (nx + 1) + i] = groundHeight(x0 + i * c, y0 + j * c);
+  const h = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      const x = x0 + (i + 0.5) * c;
+      const y = y0 + (j + 0.5) * c;
+      inside[j * nx + i] = onIsland(x, y) ? 1 : 0;
+      h[j * nx + i] = stepHeight(groundHeight(x, y));
+    }
+  }
   return { nx, ny, x0, y0, inside, h };
 }
 
-/** The island ground: stepped-outline top surface plus earth sides, one geometry. */
+/** The island ground: flat terraced cells, rock risers between layers, earth sides; one geometry. */
 export function buildTerrainGeometry(g: IslandGrid): BufferGeometry {
   const soup = new Soup();
   const c = ISLAND.cell;
-  const H = (i: number, j: number) => g.h[j * (g.nx + 1) + i];
   const isIn = (i: number, j: number) => i >= 0 && j >= 0 && i < g.nx && j < g.ny && g.inside[j * g.nx + i] === 1;
+  const H = (i: number, j: number) => g.h[j * g.nx + i];
   for (let j = 0; j < g.ny; j++) {
     for (let i = 0; i < g.nx; i++) {
       if (!isIn(i, j)) continue;
@@ -207,34 +242,47 @@ export function buildTerrainGeometry(g: IslandGrid): BufferGeometry {
       const ya = g.y0 + j * c;
       const xb = xa + c;
       const yb = ya + c;
-      const h00 = H(i, j);
-      const h10 = H(i + 1, j);
-      const h11 = H(i + 1, j + 1);
-      const h01 = H(i, j + 1);
-      const slope = (Math.max(h00, h10, h11, h01) - Math.min(h00, h10, h11, h01)) / c;
-      const top = topColour(xa + c / 2, ya + c / 2, (h00 + h10 + h11 + h01) / 4, slope);
-      // Top (data CCW = seen from above in three.js since z = -y).
-      soup.quad([xa, h00, -ya], [xb, h10, -ya], [xb, h11, -yb], [xa, h01, -yb], top);
+      const h = H(i, j);
+      // Slope from the raw ground (for colour): rocky where the hill is steep.
+      const x = xa + c / 2;
+      const y = ya + c / 2;
+      const raw = groundHeight(x, y);
+      const slope = Math.max(Math.abs(groundHeight(x + c, y) - raw), Math.abs(groundHeight(x, y + c) - raw)) / c;
+      const top = topColour(x, y, raw, slope);
+      soup.quad([xa, h, -ya], [xb, h, -ya], [xb, h, -yb], [xa, h, -yb], top);
       const rim: PaletteKey = top === 'amberHillRock' || top === 'amberHillRockDark' ? 'amberHillRockDark' : 'amberEarthLight';
-      // Sides where the neighbour is outside (island on the left of each edge).
-      if (!isIn(i, j - 1)) sideQuads(soup, [xa, ya], [xb, ya], h00, h10, ISLAND.depth, rim); // south
-      if (!isIn(i + 1, j)) sideQuads(soup, [xb, ya], [xb, yb], h10, h11, ISLAND.depth, rim); // east
-      if (!isIn(i, j + 1)) sideQuads(soup, [xb, yb], [xa, yb], h11, h01, ISLAND.depth, rim); // north
-      if (!isIn(i - 1, j)) sideQuads(soup, [xa, yb], [xa, ya], h01, h00, ISLAND.depth, rim); // west
+      // Each edge (island on the left of a -> b): earth sides to the outside, rock risers down to lower cells.
+      const edges: [number, number, [number, number], [number, number]][] = [
+        [i, j - 1, [xa, ya], [xb, ya]],
+        [i + 1, j, [xb, ya], [xb, yb]],
+        [i, j + 1, [xb, yb], [xa, yb]],
+        [i - 1, j, [xa, yb], [xa, ya]],
+      ];
+      for (const [ni, nj, a, b] of edges) {
+        if (!isIn(ni, nj)) sideQuads(soup, a, b, h, h, ISLAND.depth, rim);
+        else {
+          const hn = H(ni, nj);
+          if (hn >= h) continue;
+          // One riser per layer, alternating two rock tones like strata.
+          for (let z = Math.max(hn, -ISLAND.depth); z < h - 1e-3; z += STEP) {
+            const z1 = Math.min(h, z + STEP);
+            const tone: PaletteKey = Math.round((z - SHORE) / STEP) % 2 === 0 ? 'amberHillRock' : 'amberHillRockDark';
+            soup.quad([a[0], z, -a[1]], [b[0], z, -b[1]], [b[0], z1, -b[1]], [a[0], z1, -a[1]], tone);
+          }
+        }
+      }
     }
   }
   return soup.geometry();
 }
 
-/** Water cells of the island grid (any corner below the surface), as [x0, y0, x1, y1] rects. */
+/** Water cells of the island grid (cells below the surface), as [x0, y0, x1, y1] rects. */
 export function waterRects(g: IslandGrid): [number, number, number, number][] {
   const c = ISLAND.cell;
   const out: [number, number, number, number][] = [];
   for (let j = 0; j < g.ny; j++) {
     for (let i = 0; i < g.nx; i++) {
-      if (!g.inside[j * g.nx + i]) continue;
-      const hs = [g.h[j * (g.nx + 1) + i], g.h[j * (g.nx + 1) + i + 1], g.h[(j + 1) * (g.nx + 1) + i], g.h[(j + 1) * (g.nx + 1) + i + 1]];
-      if (Math.min(...hs) < WATER_Y) out.push([g.x0 + i * c, g.y0 + j * c, g.x0 + (i + 1) * c, g.y0 + (j + 1) * c]);
+      if (g.inside[j * g.nx + i] && g.h[j * g.nx + i] < WATER_Y) out.push([g.x0 + i * c, g.y0 + j * c, g.x0 + (i + 1) * c, g.y0 + (j + 1) * c]);
     }
   }
   return out;

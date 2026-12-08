@@ -1,6 +1,5 @@
 import type { PaletteKey } from '../render/palette';
 import { Kit, unitArch, unitBox, type Side } from './kit';
-import { groundHeight } from './terrain';
 
 /*
  * Amber Fort (Amer), hand-built in the project's style (p4-amber). Data coords (x east, y north),
@@ -457,5 +456,3 @@ export function buildFort(k: Kit): number[] {
   return glow;
 }
 
-/** Ground height clamp used by builders that sit things on the slope. */
-export const ground = (x: number, y: number) => Math.max(0, groundHeight(x, y));

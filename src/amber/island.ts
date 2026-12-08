@@ -7,7 +7,7 @@ import { buildFort, FORT_BOX, star } from './fort';
 import { Kit, unitBlob, unitBox, unitFinial } from './kit';
 import { RidePath } from './ride';
 import { buildStripGeometry, buildStripProps, JAL, STRIP, tree } from './strip';
-import { buildTerrainGeometry, buildWaterGeometry, groundHeight, ISLAND, islandGrid, JAIGARH, KESAR, lakeD, onIsland, roadDistance, waterRects, WATER_Y } from './terrain';
+import { buildTerrainGeometry, buildWaterGeometry, ISLAND, islandGrid, JAIGARH, KESAR, lakeD, onIsland, roadDistance, surfaceHeight, waterRects, WATER_Y } from './terrain';
 
 /*
  * Assembles the Amber island scene (p4-amber): ground, Maota Lake, Kesar Kyari, the fort,
@@ -50,8 +50,8 @@ function rampart(k: Kit, pts: [number, number][], colour: PaletteKey = 'amberRam
       const y0 = ay + ((by - ay) * i) / n;
       const x1 = ax + ((bx - ax) * (i + 1)) / n;
       const y1 = ay + ((by - ay) * (i + 1)) / n;
-      const g0 = groundHeight(x0, y0);
-      const g1 = groundHeight(x1, y1);
+      const g0 = surfaceHeight(x0, y0);
+      const g1 = surfaceHeight(x1, y1);
       const top = (g0 + g1) / 2 + WALL_H;
       const ext = 0.3; // overlap neighbours so steps don't open gaps
       const ex = ((x1 - x0) / (len / n)) * ext;
@@ -63,7 +63,7 @@ function rampart(k: Kit, pts: [number, number][], colour: PaletteKey = 'amberRam
     }
   }
   for (const [x, y] of pts) {
-    const g = groundHeight(x, y);
+    const g = surfaceHeight(x, y);
     const top = g + WALL_H + 1.4;
     k.cyl(colour, x, y, 4, g - 2.5, top);
     k.cyl('amberRampartTop', x, y, 4.2, top, top + 0.3, false);
@@ -89,18 +89,18 @@ function jaigarh(k: Kit) {
   for (let i = 0; i < 4; i++) {
     const [ax, ay] = ring[i];
     const [bx, by] = ring[i + 1];
-    const g = Math.min(groundHeight(ax, ay), groundHeight(bx, by));
-    const top = Math.max(groundHeight(ax, ay), groundHeight(bx, by)) + 8;
+    const g = Math.min(surfaceHeight(ax, ay), surfaceHeight(bx, by));
+    const top = Math.max(surfaceHeight(ax, ay), surfaceHeight(bx, by)) + 8;
     k.seg('amberJaigarh', ax, ay, bx, by, 3.2, g - 3, top);
     k.seg('amberRampartTop', ax, ay, bx, by, 3.4, top, top + 0.3, false);
     k.crenels('amberRampartTop', ax, ay, bx, by, top + 0.3, 1.6, 0.8, 1.0, 3.0);
   }
   for (const [x, y] of corners) {
-    const g = groundHeight(x, y);
+    const g = surfaceHeight(x, y);
     k.cyl('amberJaigarh', x, y, 4.5, g - 3, g + 11);
     k.cyl('amberRampartTop', x, y, 4.7, g + 11, g + 11.4, false);
   }
-  const g = groundHeight(cx, cy);
+  const g = surfaceHeight(cx, cy);
   k.boxC('amberJaigarh', cx - 3, cy + 2, 14, 10, g - 2, g + 13);
   k.boxC('amberRampartTop', cx - 3, cy + 2, 14.6, 10.6, g + 13, g + 13.4);
   for (let i = 0; i < 4; i++) k.arch('amberOpening', 'S', cy + 2 - 5, cx - 8 + i * 3.4, g + 8, 1.0, 1.8, 0.1);
@@ -177,11 +177,11 @@ function vegetation(k: Kit, seed: number) {
     if (Math.abs(x - JAIGARH.cx) < 20 && Math.abs(y - JAIGARH.cy) < 17) continue;
     if (lakeD(x, y) < 1.15 || roadDistance(x, y) < 7 || nearWall(x, y)) continue;
     if (Math.abs(x - KESAR.cx) < 3 && y > -50 && y < -26) continue;
-    const g = groundHeight(x, y);
+    const g = surfaceHeight(x, y);
     if (g < WATER_Y + 0.4) continue;
     // Denser and bigger near the water; sparse dry scrub high up.
     const shore = lakeD(x, y) < 2.4;
-    if (shore ? r < 0.5 : r < 0.12) tree(k, x, y, g - 0.2, shore ? range(rng, 1.8, 3) : range(rng, 1.1, 1.8), rng);
+    if (shore ? r < 0.5 : r < 0.12) tree(k, x, y, g, shore ? range(rng, 1.8, 3) : range(rng, 1.1, 1.8), rng);
     else if (r < 0.45) k.put(unitBlob, rng() < 0.5 ? 'treeDark' : 'amberHillScrub', x, y, g + 0.3, range(rng, 1.4, 2.6), range(rng, 1.4, 2.6), range(rng, 0.9, 1.4), rng() * 6);
   }
 }

@@ -21,8 +21,11 @@ along a simplified Amer Road.
   view at level 0. The lake lies south of the palace and the ridge north so the default rot-0 view
   (looking north-west) shows lake, fort and ridge stacked up the screen. Jaigarh sits on a summit at
   the north-west corner.
-- **Ground = one vertex-coloured mesh** on a stepped 3 m grid (pixel-stepped outline, earth strata
-  sides, palette colours baked per vertex). Inverted 8-sided cones under it are the hanging rock.
+- **Ground = one vertex-coloured mesh** on a 3 m grid, **terraced in 2 m contour layers** (flat cells,
+  rock risers, earth strata sides, palette colours baked per vertex). Smooth slopes were tried first:
+  any back-slope steeper than ~12° sits at a grazing angle from the far rotations and the depth
+  outline (threshold 3·mpp) fills it solid black. Flat-or-vertical ground has no such case and reads
+  as a contour-cut diorama. Inverted 8-sided cones under it are the hanging rock.
   The terrain is levelled under the road and capped under the palace terraces.
 - **Water is unlit** (`MeshBasicMaterial`), recoloured per sun preset from palette
   `amberWater*` / `amberRipple*` (water mirrors the sky; toon lighting would darken it twice).

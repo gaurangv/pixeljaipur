@@ -108,7 +108,7 @@ export function buildStripGeometry(path: RidePath): BufferGeometry {
         else soup.quad(fa, fb, gb, ga, 'amberField');
       }
     }
-    // Earth sides: the right edge runs forward, the left edge backward (clockwise from above).
+    // Earth sides: the right edge runs forward, the left edge backward (strip always on the left of each edge).
     const ra = [a.x + a.nx * -a.w, a.y + a.ny * -a.w] as [number, number];
     const rb = [b.x + b.nx * -b.w, b.y + b.ny * -b.w] as [number, number];
     const la = [a.x + a.nx * a.w, a.y + a.ny * a.w] as [number, number];

@@ -31,8 +31,7 @@
 .pj-amber-title {
   position: fixed;
   top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 140px;
   padding: 6px 12px;
   font: 700 13px/1.2 ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
   color: var(--pj-outline);
@@ -67,7 +66,6 @@
   .pj-amber-title {
     top: 52px;
     left: 8px;
-    transform: none;
   }
   .pj-amber-skip {
     bottom: 96px;
