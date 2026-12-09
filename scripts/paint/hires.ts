@@ -7,6 +7,7 @@
  * after a pyramid rebuild only pays for changed cells. Run AFTER pyramid.ts (it rebuilds the folder).
  *
  * Usage: npx tsx scripts/paint/hires.ts [--only cx_cy,..] [--limit N] [--yes]   (dry run without --yes)
+ *        npx tsx scripts/paint/hires.ts --split   (free: rebuild the z = -1 cells from the cache only)
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -75,16 +76,27 @@ if (go && todo.length) {
 
 // Split every cached upscale into z = -1 cells (free; also after a pyramid rebuild).
 // Cells without an AI upscale (e.g. a failed call) get a plain 2x enlargement, so z = -1 has no holes.
+// A dry run (no --yes) only reports; --split re-splits the cache without spending anything.
 const ready = z0;
-if (!ready.length) process.exit(0);
+if (!ready.length || (!go && !argv.includes('--split'))) process.exit(0);
 const outDir = resolve(pyr, '-1');
 mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
-const page = await browser.newPage();
+// A fresh page every PAGE_CELLS cells: hundreds of 1024 px canvases and data URLs in one page
+// exhaust the renderer ("Target crashed").
+const PAGE_CELLS = 50;
+let page = await browser.newPage();
 await page.evaluate('window.__name = (f) => f');
 let cells = 0;
+let done = 0;
 try {
   for (const f of ready) {
+    if (done > 0 && done % PAGE_CELLS === 0) {
+      await page.close();
+      page = await browser.newPage();
+      await page.evaluate('window.__name = (f) => f');
+    }
+    done++;
     const [cx, cy] = f.slice(0, -5).split('_').map(Number);
     const parts: string[] = await page.evaluate(
       async ({ big, orig }) => {
