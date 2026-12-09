@@ -2,7 +2,7 @@
 
 A hand-built, living isometric pixel diorama of Jaipur's walled **Pink City**, made with three.js. It starts with one block around Hawa Mahal and Badi Chaupar and grows outward phase by phase.
 
-**Live: https://gaurangv.github.io/pixeljaipur/**
+**Live: https://pixelcities.in/jaipur/**
 
 ![The Hawa Mahal slice as a diorama: Badi Chaupar and its bazaars at morning golden hour](docs/img/diorama.png)
 

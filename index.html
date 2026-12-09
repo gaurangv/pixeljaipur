@@ -24,6 +24,12 @@
     <meta name="twitter:image" content="%VITE_SITE_URL%og.png" />
     <meta name="twitter:image:alt" content="Hawa Mahal and its bazaar street as an isometric pixel-art diorama at morning golden hour" />
     <link rel="icon" href="data:," />
+    <script>
+      // A subfolder build (BASE=/jaipur/) opened straight on *.pages.dev instead of through
+      // pixelcities.in: its assets live under the subfolder, so go to the real site (view kept).
+      if ('%VITE_BASE%' !== '/' && location.hostname.endsWith('.pages.dev') && location.pathname.indexOf('%VITE_BASE%') !== 0)
+        location.replace('%VITE_SITE_URL%' + location.search + location.hash);
+    </script>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>

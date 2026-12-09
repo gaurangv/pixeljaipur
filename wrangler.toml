@@ -1,6 +1,8 @@
-# Cloudflare Pages project config (only used by `npx wrangler pages deploy`; the Git integration
-# reads its settings from the dashboard instead: build command `npm run build`, output `dist`).
-# Steps: docs/launch.md.
+# Cloudflare Pages project "pixeljaipur". The Git integration reads its build settings from the
+# dashboard (build `npm run build`, output `dist`; Production env BASE=/jaipur/ and
+# SITE_URL=https://pixelcities.in/jaipur/, Preview env without BASE). This file is only used by a
+# manual `npx wrangler pages deploy`. The site is served at https://pixelcities.in/jaipur/ through
+# the router Worker in github.com/gaurangv/pixelcities. Steps: docs/launch.md.
 name = "pixeljaipur"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"

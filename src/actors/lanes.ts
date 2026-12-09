@@ -88,6 +88,9 @@ export function expandLanes(d: LanesJsonV2): LanesJson {
 /** Lane class: 0 main bazaar road, 1 residential, 2 service lane / gali. */
 export type LaneClass = 0 | 1 | 2;
 
+/** Shortest chord (m) a lane segment's direction is measured over (see LaneGraph.dir). */
+const MIN_DIR_SPAN = 0.6;
+
 export class LaneGraph {
   readonly count: number;
   /** Polyline points of every lane, packed: x, y, x, y, ... */
@@ -159,9 +162,18 @@ export class LaneGraph {
         this.cum[k + j] = acc;
       }
       for (let j = 0; j < n; j++) {
+        // Direction of segment a = the chord over at least MIN_DIR_SPAN metres around it. Lane
+        // points are decimetre-rounded, so a 0.1 m segment can point backwards and flip a
+        // vehicle (sprite shows its back) for a frame; the wider chord keeps the true heading.
         const a = Math.min(j, n - 2);
-        const dx = l.p[2 * a + 2] - l.p[2 * a];
-        const dy = l.p[2 * a + 3] - l.p[2 * a + 1];
+        let s0 = a, s1 = a + 1;
+        const span = () => Math.hypot(l.p[2 * s1] - l.p[2 * s0], l.p[2 * s1 + 1] - l.p[2 * s0 + 1]);
+        while (span() < MIN_DIR_SPAN && (s0 > 0 || s1 < n - 1)) {
+          if (s0 > 0) s0--;
+          if (s1 < n - 1) s1++;
+        }
+        const dx = l.p[2 * s1] - l.p[2 * s0];
+        const dy = l.p[2 * s1 + 1] - l.p[2 * s0 + 1];
         const d = Math.hypot(dx, dy) || 1;
         this.dir[2 * (k + j)] = dx / d;
         this.dir[2 * (k + j) + 1] = dy / d;

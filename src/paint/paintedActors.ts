@@ -13,6 +13,7 @@ import {
 } from 'three';
 import { PIGEON_MODELS, kiteModel, spriteModel, type SpriteSink } from '../actors/render';
 import { headingIndex, nearestAvailable, type SpriteKind } from './spriteSheets';
+import { REVERSED_CELLS } from './spriteFixes';
 import type { PaintUniforms } from './paintedLayer';
 
 /*
@@ -92,8 +93,14 @@ export function depthPull(a: number, b: number, hx: number, hy: number): number 
   return (a * Math.abs(c) + b * Math.abs(s)) * COS_EL;
 }
 
-/** Per variant: cell index for every heading index (nearest painted heading). */
-export function headingTable(cells: Pick<AtlasCell, 'variant' | 'n' | 'k'>[]): Map<string, { n: number; cell: Int32Array }> {
+/**
+ * Per variant: cell index for every heading index (nearest painted heading). Cells listed in `skip`
+ * (painted facing the wrong way, `REVERSED_CELLS`) count as missing unless the variant has nothing else.
+ */
+export function headingTable(
+  cells: Pick<AtlasCell, 'variant' | 'n' | 'k'>[],
+  skip: Readonly<Record<string, readonly number[]>> = {},
+): Map<string, { n: number; cell: Int32Array }> {
   const out = new Map<string, { n: number; cell: Int32Array }>();
   const byVariant = new Map<string, number[]>();
   cells.forEach((c, i) => byVariant.set(c.variant, [...(byVariant.get(c.variant) ?? []), i]));
@@ -101,7 +108,9 @@ export function headingTable(cells: Pick<AtlasCell, 'variant' | 'n' | 'k'>[]): M
     const n = cells[idx[0]].n;
     const at = new Int32Array(n).fill(-1);
     for (const i of idx) at[cells[i].k] = i;
-    const avail = Array.from(at, (v) => v >= 0);
+    const bad = new Set(skip[variant] ?? []);
+    let avail = Array.from(at, (v, k) => v >= 0 && !bad.has(k));
+    if (!avail.some(Boolean)) avail = Array.from(at, (v) => v >= 0);
     const cell = new Int32Array(n);
     for (let k = 0; k < n; k++) cell[k] = at[nearestAvailable(n, k, avail)];
     out.set(variant, { n, cell });
@@ -151,7 +160,7 @@ export class PaintedActors implements SpriteSink {
   readonly shared: SpriteRange | null;
 
   constructor(atlas: AtlasJson, texture: Texture, u: PaintUniforms, readonly capacity: number, sharedSlots = 0) {
-    this.table = headingTable(atlas.cells);
+    this.table = headingTable(atlas.cells, REVERSED_CELLS);
     this.cellData = new Float32Array(atlas.cells.length * CELL_F);
     atlas.cells.forEach((c, i) => {
       const [a, b] = footprintHalf(c.kind);

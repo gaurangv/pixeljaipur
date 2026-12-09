@@ -1,8 +1,13 @@
-name: Deploy to GitHub Pages
+name: CI, and the GitHub Pages redirect
+
+# The site lives at https://pixelcities.in/jaipur/ (Cloudflare Pages, docs/launch.md). GitHub Pages
+# only serves a redirect so old gaurangv.github.io/pixeljaipur/ links (with their #view) keep working;
+# the tests and the production build still run here as CI.
 
 on:
   push:
     branches: [master]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -11,11 +16,11 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,14 +32,16 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          PAGES: '1'
+          BASE: /jaipur/
       - run: npm run size
-      - uses: actions/upload-pages-artifact@v3
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: public-redirect
 
   deploy:
-    needs: build
+    if: github.event_name != 'pull_request'
+    needs: check
     runs-on: ubuntu-latest
     environment:
       name: github-pages

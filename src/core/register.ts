@@ -24,6 +24,9 @@ import { createHills } from '../hills/system';
 // --- feat-kites imports ---
 import { createKites } from '../actors/kites';
 
+// --- feedback-1208 imports ---
+import { createRoosts } from '../actors/roosts';
+
 export function registerSystems(): System[] {
   return [
     // --- p2-daycycle system ---
@@ -43,5 +46,8 @@ export function registerSystems(): System[] {
 
     // --- feat-kites system ---
     createKites(),
+
+    // --- feedback-1208 system ---
+    createRoosts(),
   ];
 }
