@@ -17,3 +17,7 @@
 That's 24 + 8 + 10 + 2 = 44 cells, about $0.6 at the sprite rate. Add "seen from behind, rear of the vehicle towards the viewer" to the prompt for these headings. After the repaint, delete the entries from `REVERSED_CELLS`.
 
 Clean: cycleRickshaw-0a/0b, camelCart-0.
+
+## Painted spill beyond the boundary
+- The clip unions the boundary at heights 0, 15, 30 and 45 m, so tall painted buildings at the back edge aren't cut off. The full-screen underlay also drew that raised band wherever no 3D geometry covered it. The result was a strip of painted backdrop (the cell staircase) up to ~39 m above the north-west and north-east edges, against the sky.
+- Fix: beyond the ground-level outline, the canvas alpha drops to 0.65. The static city still samples it (> 0.5); the underlay discards it (< 0.8). Painted tops still show over 3D geometry, never over the sky. Inside the city the underlay is unchanged, so it still fills chunks that haven't streamed in yet.

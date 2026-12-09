@@ -29,6 +29,9 @@ import { boundaryClipPaths, pickLevel, visibleCells, type CellPlacement, type Pa
 
 type Urls = Record<string, string>;
 
+/** Canvas alpha of the painting beyond the ground-level boundary: static city yes (> 0.5), underlay no (< 0.8). */
+const BAND_ALPHA = 0.65;
+
 // Only the painting is bundled (a glob emits every file it matches, even unused ones).
 const PREFIX = '../../data/paint-pyramid/illustration/';
 const manifest = Object.values(import.meta.glob('../../data/paint-pyramid/illustration/manifest.json', { import: 'default', eager: true }))[0] as
@@ -110,7 +113,7 @@ export class PaintedLayer {
         uniform vec3 uPjTint;
         void main() {
           vec4 p = texture2D(tPjPaint, gl_FragCoord.xy / uPjSize);
-          if (p.a < 0.5) discard;
+          if (p.a < 0.8) discard; // the raised-edge band (BAND_ALPHA) is for the static city only
           gl_FragColor = vec4(p.rgb * uPjTint, 1.0); // alpha 1: PixelPass's backdrop test sees a pixel
         }
       `,
@@ -185,9 +188,10 @@ export class PaintedLayer {
     // Only paint inside the walled city: the edge tiles invented buildings on the ground plate
     // beyond it, where the pixel city has none (boundaryClipPaths).
     g.save();
-    if (this.boundary) {
+    const rings = this.boundary ? boundaryClipPaths(this.boundary, v) : [];
+    if (rings.length) {
       g.beginPath();
-      for (const ring of boundaryClipPaths(this.boundary, v)) {
+      for (const ring of rings) {
         ring.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
         g.closePath();
       }
@@ -214,6 +218,20 @@ export class PaintedLayer {
         g.drawImage(parent.img, (c.cx % k) * s, (c.cy % k) * s, s, s, c.x, c.y, c.size, c.size);
         break;
       }
+    }
+    if (rings.length) {
+      // The raised copies of the boundary let tall painted buildings at the back edge show, but
+      // only over 3D geometry (the static city samples alpha > 0.5). Beyond the ground-level
+      // outline, drop the alpha to BAND_ALPHA so the underlay (alpha > 0.8) leaves the sky alone:
+      // otherwise the painter's backdrop spilled out as a strip above the north edges.
+      g.globalCompositeOperation = 'destination-out';
+      g.fillStyle = `rgba(0, 0, 0, ${1 - BAND_ALPHA})`;
+      g.beginPath();
+      g.rect(0, 0, v.w, v.h);
+      rings[0].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath();
+      g.fill('evenodd');
+      g.globalCompositeOperation = 'source-over';
     }
     g.restore();
     this.uniforms.tPjPaint.value.needsUpdate = true;
