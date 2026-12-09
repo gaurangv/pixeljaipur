@@ -181,10 +181,10 @@ Goal: frame the city with its forts, add guided stories, and ship.
 
 **Launch**
 
-- [ ] Pick a domain (for example pixeljaipur.com) and set up Cloudflare Pages with preview deploys per branch — **needs user**: buy the domain and connect Cloudflare Pages; config (`wrangler.toml`, `_headers`, `_redirects`, base path) and steps are ready in `docs/launch.md`.
+- [x] Domain and hosting: live at https://pixelcities.in/jaipur/ (domain at Hostinger, DNS + Cloudflare Pages, hub Worker in gaurangv/pixelcities), 2026-12-09.
 - [x] Open Graph image, About page with credits and sources, and LICENSES.md for every asset
 - [x] Pass on mobile and accessibility: touch controls, reduced-motion mode, sound off by default
-- [ ] Submit to isometriccities.com (link, city, creator name). Also offer a Hawa Mahal floating island for their "Landmarks in pixels" set. — **needs user**: submission text and the island offer are ready in `docs/launch.md`.
+- [x] Submitted to isometriccities.com (by the user, 2026-12-09). The Hawa Mahal floating-island offer text is in `docs/launch.md` if they ask.
 - [ ] Share a 30-second dusk video and the tour on social media — **needs user**: the video is rendered by `npm run video` (tests/video/dusk.mp4) and the tours are live; posting is yours.
 
 ## Where to be creative — idea menu

@@ -97,8 +97,8 @@ How to make it later: a `?island=hawaMahal` mode (landmark only on a cropped bas
 ## Checklist before you announce
 
 - [x] Domain bought (pixelcities.in, Hostinger)
-- [ ] Nameservers moved to Cloudflare, Pages project connected (Production `BASE`/`SITE_URL` set), hub Worker deployed
+- [x] Nameservers moved to Cloudflare, Pages project connected, hub Worker deployed (2026-12-09)
 - [ ] Social card checked
 - [ ] Sounds: merge `sound-assets` after the audition, then turn its LICENSES.md "Pending" line into per-file lines (the About panel switches its sound credit to ElevenLabs by itself)
 - [ ] Video recorded and posted
-- [ ] isometriccities.com submission sent, with the island offer
+- [x] isometriccities.com submission sent (2026-12-09)
