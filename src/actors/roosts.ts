@@ -6,7 +6,9 @@ import { PARAPET_H } from '../world/roofs';
 import { hashString, mulberry32, type Rng } from '../world/rng';
 import type { ShopHouseSpec } from '../world/shopHouse';
 import { Flock, type FlockSite, type Perch } from './pigeons';
-import { Boxes } from './render';
+import { Boxes, type SpriteSink } from './render';
+import { birdSprites } from '../paint/paintedActors';
+import { pigeonVariant, type PigeonPose } from '../paint/spriteSheets';
 
 /*
  * Pigeons and black kites across the whole city (feedback 2026-12-08).
@@ -19,8 +21,9 @@ import { Boxes } from './render';
  *   cheels  black kites (Milvus migrans, "cheel"), Jaipur's everyday raptor: a few soar in slow,
  *           wide circles high over the view by day, more at dusk.
  *   cost    one instanced box mesh for all of them (1 draw call), hidden when zoomed out past
- *           HIDE_MPP (a bird would be under a texel). Painted mode draws them as boxes too until
- *           the pigeon sprites are painted.
+ *           HIDE_MPP (a bird would be under a texel). Painted mode draws the pigeons as painted
+ *           sprites (birdSprites(): traffic's sprite mesh, no extra call) once the pigeon sheets are
+ *           in the atlas; cheels stay boxes.
  *   shot    deterministic: flocks perched, cheels at their seeded place on the circle, no events.
  */
 
@@ -171,6 +174,9 @@ export function createRoosts(): System {
   const group = new Group();
   group.name = 'roosts';
   let boxes: Boxes | null = null;
+  let sink: SpriteSink | null = null;
+  /** which pigeon poses have painted sprites */
+  let pose: Record<PigeonPose, boolean> = { s: false, f: false };
   let shot = false;
   let reduced = false;
   let seed = 1;
@@ -210,7 +216,12 @@ export function createRoosts(): System {
     const mpp = ctx.screenView().mpp;
     const hidden = mpp > HIDE_MPP;
     group.visible = !hidden;
-    if (hidden) return;
+    const sp = !!sink && (pose.s || pose.f);
+    if (sp) sink!.begin();
+    if (hidden) {
+      if (sp) sink!.end();
+      return;
+    }
     // True to scale a pigeon is one texel at the default zoom: draw it at least BIRD_MIN_TEXELS long
     // (like the kites), true size once zoomed in close.
     const k = Math.max(1, (BIRD_MIN_TEXELS * mpp) / 0.5);
@@ -220,6 +231,14 @@ export function createRoosts(): System {
         if (i >= MAX_ROOST_BIRDS) break;
         const flying = b.mode === 1 && b.t >= 0;
         const up = flying && Math.sin(b.flap * 22) > 0;
+        if (sp) {
+          B.hide(2 * i);
+          B.hide(2 * i + 1);
+          const want: PigeonPose = up ? 'f' : 's';
+          sink!.put(pigeonVariant(pose[want] ? want : want === 'f' ? 's' : 'f'), b.x, b.y, b.hx, b.hy, b.z);
+          i++;
+          continue;
+        }
         B.set(2 * i, b.x, b.y, b.z, b.hx, b.hy, 0.5 * k, 0.3 * k, 0.3 * k);
         if (flying) B.set(2 * i + 1, b.x, b.y, b.z + (up ? 0.2 : 0.05) * k, b.hx, b.hy, 0.22 * k, 0.06 * k, (up ? 0.5 : 0.85) * k);
         else B.set(2 * i + 1, b.x - b.hx * 0.06 * k, b.y - b.hy * 0.06 * k, b.z + 0.18 * k, b.hx, b.hy, 0.3 * k, 0.07 * k, 0.26 * k);
@@ -249,6 +268,7 @@ export function createRoosts(): System {
       B.set(base + 2 * c + 1, x - hx * 0.05 * kc, y - hy * 0.05 * kc, z + 0.08 * kc, hx, hy, 0.34 * kc, 0.04 * kc, 1.6 * kc); // long, flat wings
     }
     B.commit();
+    if (sp) sink!.end();
   };
 
   return {
@@ -265,6 +285,10 @@ export function createRoosts(): System {
       cheelCount = activity === 0 ? 0 : activity > 1 ? CHEELS_DUSK : CHEELS_DAY;
       t = now.hoursIST * 3600; // cheels' place on their circles follows the world clock (deterministic in shots)
       cheelOrigin = viewXY(ctx);
+      if (ctx.paint) {
+        sink = birdSprites();
+        pose = { s: !!sink?.has(pigeonVariant('s')), f: !!sink?.has(pigeonVariant('f')) };
+      }
       boxes = new Boxes('roosts:birds', 2 * (MAX_ROOST_BIRDS + CHEELS_DUSK));
       for (let i = 0; i < MAX_ROOST_BIRDS; i++) {
         boxes.colour(2 * i, 'pigeon');

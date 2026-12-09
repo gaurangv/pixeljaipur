@@ -21,7 +21,7 @@ import { dirname, resolve } from 'node:path';
 import { ALL_PATCHES } from './patches';
 import { cityGrid, pilotTiles } from './grid';
 import { MIN_COVERAGE, paintable, readCoverage } from './coverage';
-import { CELL_IN, cellControl, cellPainted, facingWords } from './sprite_cells';
+import { CELL_IN, cellControl, cellPainted, facesAway, facingWords } from './sprite_cells';
 import { MODELS, SEEDS, STYLES } from './styles';
 import { KITE_COLOUR_WORDS, PERSON_LOOKS, SHEETS, kiteVariant, personVariant } from '../../src/paint/spriteSheets';
 import { download, FalError, imageRef, run, type ImageMode } from './fal';
@@ -103,7 +103,11 @@ if (sprites) {
     `Repaint this image as a crisp clean vector-like isometric illustration: flat colours with subtle gradients, thin dark outlines, sharp detail. ` +
     (kind === 'kite'
       ? `It shows one ${name}, facing the viewer, on a plain flat sand-coloured background. `
-      : `It shows one ${name}, seen from above at an isometric angle, on plain flat sand-coloured ground. ` + `Its front points toward the ${facingWords(deg)} of the image. `) +
+      : `It shows one ${name}, seen from above at an isometric angle, on plain flat sand-coloured ground. ` +
+        `Its front points toward the ${facingWords(deg)} of the image. ` +
+        (facesAway(deg) && kind !== 'person' && kind !== 'pigeon'
+          ? `It is driving away from the viewer: we see it from behind, its rear end and back panel face the viewer, and its front, windscreen and headlights are hidden on the far side. `
+          : '')) +
     `Keep it exactly in its place, size and outline, and keep its colours exactly as in the input. ` +
     `Keep the ground plain and empty. No buildings, no scenery, no extra objects, no text, no border.`;
   const m1 = {
@@ -189,7 +193,7 @@ for (const j of jobs)
       copyFileSync(src, j.out);
     }
   }
-const redo = new Set(city ? (opt('redo') ?? []) : []);
+const redo = new Set(opt('redo') ?? []); // city tiles or sprite cells (e.g. auto-0-k4)
 let todo = jobs.filter((j) => !existsSync(j.out) || redo.has(j.p.id));
 const limit = Number(opt('limit')?.[0] ?? 0);
 if (limit > 0) todo = todo.slice(0, limit);

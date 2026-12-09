@@ -123,6 +123,8 @@ export function headingTable(
  * mesh (rooftop kite flyers and their kites, src/actors/kites.ts), via sharedSprites().
  */
 export const SHARED_SPRITE_SLOTS = 600;
+/** Slots after the shared ones for the rooftop pigeon roosts (src/actors/roosts.ts), via birdSprites(). */
+export const BIRD_SPRITE_SLOTS = 300;
 
 /** A range of instance slots with its own begin / put / end (traffic's, or the shared one). */
 class SpriteRange implements SpriteSink {
@@ -158,8 +160,9 @@ export class PaintedActors implements SpriteSink {
   /** traffic's slots (the SpriteSink methods of this class) and the shared ones after them */
   private readonly main: SpriteRange;
   readonly shared: SpriteRange | null;
+  readonly birds: SpriteRange | null;
 
-  constructor(atlas: AtlasJson, texture: Texture, u: PaintUniforms, readonly capacity: number, sharedSlots = 0) {
+  constructor(atlas: AtlasJson, texture: Texture, u: PaintUniforms, readonly capacity: number, sharedSlots = 0, birdSlots = 0) {
     this.table = headingTable(atlas.cells, REVERSED_CELLS);
     this.cellData = new Float32Array(atlas.cells.length * CELL_F);
     atlas.cells.forEach((c, i) => {
@@ -168,7 +171,8 @@ export class PaintedActors implements SpriteSink {
     });
     this.main = new SpriteRange(this, 0, capacity);
     this.shared = sharedSlots > 0 ? new SpriteRange(this, capacity, sharedSlots) : null;
-    const n = Math.max(1, capacity + sharedSlots);
+    this.birds = birdSlots > 0 ? new SpriteRange(this, capacity + sharedSlots, birdSlots) : null;
+    const n = Math.max(1, capacity + sharedSlots + birdSlots);
     this.pos = new Float32Array(n * 4);
     this.uv = new Float32Array(n * 4);
     this.size = new Float32Array(n * 4);
@@ -271,15 +275,19 @@ export class PaintedActors implements SpriteSink {
     this.size[slot * 4 + 1] = 0;
   }
 
-  /** Draw traffic's slots, plus the shared range when anything is in it (blanked gaps in between). */
+  /** Draw traffic's slots, plus the shared and bird ranges when anything is in them (blanked gaps in between). */
   flush(): void {
-    const sh = this.shared;
-    this.mesh.count = sh && sh.count > 0 ? sh.offset + sh.count : this.main.count;
+    let count = this.main.count;
+    for (const r of [this.shared, this.birds]) if (r && r.count > 0) count = r.offset + r.count;
+    this.mesh.count = count;
     for (const a of this.attrs) a.needsUpdate = true;
   }
 }
 
 let sharedSink: SpriteSink | null = null;
+let birdSink: SpriteSink | null = null;
+/** Painted mode: the rooftop roosts' sprite slots, or null when sprites are off. */
+export const birdSprites = (): SpriteSink | null => birdSink;
 /**
  * Painted mode: the shared sprite slots of the page's PaintedActors (traffic loads it first), or
  * null when sprites are off. Other systems draw their painted sprites through it (0 draw calls).
@@ -322,7 +330,8 @@ export async function loadPaintedActors(params: URLSearchParams, u: PaintUniform
   tex.minFilter = LinearMipmapNearestFilter;
   tex.magFilter = LinearFilter;
   tex.needsUpdate = true;
-  const pa = new PaintedActors(json, tex, u, capacity, SHARED_SPRITE_SLOTS);
+  const pa = new PaintedActors(json, tex, u, capacity, SHARED_SPRITE_SLOTS, BIRD_SPRITE_SLOTS);
   sharedSink = pa.shared;
+  birdSink = pa.birds;
   return pa;
 }

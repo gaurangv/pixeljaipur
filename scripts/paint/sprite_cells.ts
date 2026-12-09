@@ -31,6 +31,15 @@ export function facingWords(deg: number): string {
   return names[(Math.round(a / 45) + 8) % 8];
 }
 
+/**
+ * Does a heading point away from the rot-0 camera (up the image)? Then the painter must show the
+ * vehicle from behind; left to itself FLUX.2 paints the familiar front view (feedback 2026-12-08).
+ */
+export function facesAway(deg: number): boolean {
+  const hx = Math.cos((deg * Math.PI) / 180), hy = Math.sin((deg * Math.PI) / 180);
+  return hy - hx > 0.35; // screen-up component clearly positive
+}
+
 const isMain = !!process.argv[1] && resolve(process.argv[1]) === resolve('scripts/paint/sprite_cells.ts');
 if (isMain) {
   const argv = process.argv.slice(2);
