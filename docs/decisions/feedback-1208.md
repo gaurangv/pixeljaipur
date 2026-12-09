@@ -28,3 +28,9 @@ Clean: cycleRickshaw-0a/0b, camelCart-0.
 - Black kites (cheels) soar high (35-70 m) in slow circles around the view: 4 by day, 9 at dusk, none at night.
 - True to scale, a pigeon is one texel at the default zoom and vanishes, so birds draw at least 3 texels long and cheels 7 texels across (the kites already do this). They're hidden when a texel is coarser than 1 m.
 - Painted mode draws them as boxes until the pigeon sprites are painted. After that, route them through `sharedSprites()` like the kites.
+
+## Paint, 2026-12-09 ($0.91)
+- **Vehicle repaint (48 cells, $0.29):** single cells with a new prompt line for headings driving away ("we see it from behind, its rear end faces the viewer, the windscreen and headlights are hidden", `facesAway()` in `scripts/paint/sprite_cells.ts`). Auto, every e-rickshaw, scooter, and bus k8-k16 now show the rear. Two e-rickshaw rear views came back with a yellowish roof (direction right, colour drifted). Both cows' k6 came back as a box and stays skipped. Originals: `data/paint/sprites/backup-reversed-20261209/`.
+- **People and pigeons (80 cells, $0.48):** all 8 outfits and both pigeon poses are now painted, so walkers, kite flyers and every pigeon (Hawa Mahal and the rooftop roosts, via `birdSprites()`) draw as painted sprites. The people were left out of the rear-view prompt: their walking-away headings (k1-k3) show the front and are skipped (`REVERSED_CELLS`). A repaint of those 24 cells with the rear prompt is about $0.14.
+- **City 2x (48 cells, $0.14):** the last cells with only a plain 2x enlargement are now ESRGAN upscales. `hires.ts` no longer re-splits on a dry run, and it recycles the browser page every 50 cells (the single page crashed).
+- **Bug found on the way:** kite flyers drawn as painted sprites skipped their kite's colour, so every kite was red. Fixed in `kites.ts`.

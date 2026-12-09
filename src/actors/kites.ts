@@ -406,6 +406,8 @@ export function createKites(): System {
       if (b + PERSON_PARTS > P.capacity) break;
       n++;
       const s = f.kid ? 0.72 : 1;
+      // the kite's colour first: a flyer drawn as a painted sprite skips the boxes below
+      if (!f.kid) kitesM.setColorAt(ki++, _c.setHex(palette[KITE_COLOURS[f.colour] as PaletteKey]));
       if (sink && sink.has(personVariant(personLookFor(OUTFITS, f.look)))) {
         for (let q = 0; q < PERSON_PARTS; q++) P.hide(b + q);
         continue;
@@ -420,7 +422,6 @@ export function createKites(): System {
       P.set(b + 2, f.x, f.y, f.z + 1.45 * s, dx, dy, 0.26 * s, 0.28 * s, 0.26 * s);
       if (f.kid) P.set(b + 3, f.x + dx * 0.3, f.y + dy * 0.3, f.z + 0.9 * s, dx, dy, 0.22, 0.22, 0.3);
       else P.set(b + 3, f.x + dx * 0.24 - dy * 0.12, f.y + dy * 0.24 + dx * 0.12, f.z + 1.3, dx, dy, 0.13, HAND_H - 1.3, 0.13); // raised arm
-      if (!f.kid) kitesM.setColorAt(ki++, _c.setHex(palette[KITE_COLOURS[f.colour] as PaletteKey]));
     }
     for (let q = n * PERSON_PARTS; q < P.capacity; q++) P.hide(q);
     P.commit();
