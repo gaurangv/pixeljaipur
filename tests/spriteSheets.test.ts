@@ -268,6 +268,14 @@ describe('runtime lookup', () => {
     for (let k = 0; k < 32; k++) expect(t.cell[k]).toBeGreaterThanOrEqual(0);
   });
 
+  it('skips cells painted facing the wrong way', () => {
+    const cells = Array.from({ length: 16 }, (_, k) => ({ variant: 'auto-0', n: 16, k }));
+    const t = headingTable(cells, { 'auto-0': [4, 5, 6, 7] }).get('auto-0')!;
+    expect(Array.from(t.cell.slice(3, 9))).toEqual([3, 3, 3, 8, 8, 8]);
+    // a variant whose every cell is listed still draws something
+    expect(headingTable(cells.slice(0, 2), { 'auto-0': [0, 1] }).get('auto-0')!.cell[0]).toBe(0);
+  });
+
   it('pulls the depth plane to the footprint edge nearest the camera', () => {
     const [a, b] = footprintHalf('bus');
     expect(a).toBeCloseTo(5);

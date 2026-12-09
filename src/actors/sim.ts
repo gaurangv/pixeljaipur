@@ -59,6 +59,7 @@ export const FLEET: readonly [VehicleKind, number][] = [
 const LANE_SPEED = [9, 4.5, 3];
 const TURN_SPEED = 4;
 const RING_SPEED = 6;
+const HEADING_EASE = 0.5; // per locate (one substep of at most 50 ms)
 const GAP_MIN = 0.4; // m, bumper to bumper, never less
 const S0 = 1.2; // m, IDM jam gap
 const HEADWAY = 0.9; // s
@@ -252,6 +253,7 @@ export class TrafficSim {
     v.claim = -1;
     this.occ[lane].push(v.id);
     v.next = this.chooseNext(v, lane);
+    v.hx = v.hy = 0; // take the lane heading at once
     this.locate(v);
   }
 
@@ -409,8 +411,15 @@ export class TrafficSim {
   private locate(v: Vehicle): void {
     const t = this.tmp;
     v.seg = this.g.locate(v.lane, v.s, v.seg, t);
-    v.hx = t.dx;
-    v.hy = t.dy;
+    // Ease the heading towards the lane direction (a 50 ms substep moves it half way), so a
+    // kinked lane point never snaps a vehicle round; a fresh vehicle (heading 0, 0) takes it at once.
+    let hx = v.hx + (t.dx - v.hx) * HEADING_EASE;
+    let hy = v.hy + (t.dy - v.hy) * HEADING_EASE;
+    const hl = Math.hypot(hx, hy);
+    if (v.hx * v.hx + v.hy * v.hy < 0.25 || hl < 0.2) (hx = t.dx), (hy = t.dy);
+    else (hx /= hl), (hy /= hl);
+    v.hx = hx;
+    v.hy = hy;
     v.x = t.x - t.dy * v.lat;
     v.y = t.y + t.dx * v.lat;
   }

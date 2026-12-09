@@ -1,0 +1,19 @@
+# Feedback 2026-12-08 (branch feedback-1208)
+
+## Reversed vehicles
+- **Cause 1, lane data (fixed):** lane points are decimetre-rounded. 15 segments of 0.1-0.2 m pointed backwards, and any vehicle crossing one flipped for a frame. `LaneGraph.dir` now measures each segment over a chord of at least 0.6 m. The city now has 0 reversing segments (was 15 of 50,027). On top of that, the sim eases the heading (half way per 50 ms substep), so a kink never snaps a vehicle round.
+- **Cause 2, painted cells (worked around):** checked by eye with a heading arrow on every atlas cell. FLUX.2 painted the front where the back should be, almost always for headings driving away from the rot-0 camera (north / north-west). `src/paint/spriteFixes.ts` lists these cells, and `headingTable` skips them, so a vehicle at that heading shows the nearest correct cell (at most ~45 degrees off, never reversed).
+
+### Repaint list (paid, single run after a fal.ai top-up)
+| Variant | Headings k (deg) |
+| --- | --- |
+| auto-0 | 4-7 (99, 121.5, 144, 166.5) |
+| eRickshaw-0a, 0b, 1a, 1b, 2a, 2b | 4-7 |
+| scooter-0, scooter-3, scooter-4 | 4, 5 |
+| scooter-1, scooter-2 | 4 |
+| bus-0 | 7-16 (87.75 ... 189) |
+| cow-0, cow-2 | 6 (144) |
+
+That's 24 + 8 + 10 + 2 = 44 cells, about $0.6 at the sprite rate. Add "seen from behind, rear of the vehicle towards the viewer" to the prompt for these headings. After the repaint, delete the entries from `REVERSED_CELLS`.
+
+Clean: cycleRickshaw-0a/0b, camelCart-0.
