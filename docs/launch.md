@@ -27,8 +27,8 @@ www.pixelcities.in -> 301 -> pixelcities.in
 ```
 
 - **Jaipur** is the Cloudflare Pages project `pixeljaipur`, connected by Git to `gaurangv/pixeljaipur`.
-  - Production builds with `BASE=/jaipur/` and `SITE_URL=https://pixelcities.in/jaipur/`.
-  - Previews build without `BASE`, so every branch works at `https://<branch>.pixeljaipur.pages.dev/`.
+  - Production (`master`) builds with `BASE=/jaipur/` and `SITE_URL=https://pixelcities.in/jaipur/`.
+  - Other branches ignore `BASE` (`CF_PAGES_BRANCH` check in `vite.config.ts`), so every branch works at `https://<branch>.pixeljaipur.pages.dev/`.
   - The Worker strips `/jaipur`, so `_headers` still matches `/assets/*`.
   - If someone opens the production build straight on `pixeljaipur.pages.dev`, the guard in `index.html` sends them to `SITE_URL`.
 - **The hub** (landing page + router) is a Worker with static assets in `gaurangv/pixelcities`. Adding a city: a new Pages project built with `BASE=/<city>/`, one line in the Worker's `CITIES` map, one card on the hub page.
@@ -49,9 +49,7 @@ www.pixelcities.in -> 301 -> pixelcities.in
 
 1. Go to **Workers & Pages** -> **Create** -> **Pages** -> **Connect to Git**. Authorise GitHub as **gaurangv** and pick `gaurangv/pixeljaipur`.
 2. Project name: `pixeljaipur`. Framework preset: **None**. Build command: `npm run build`. Output directory: `dist`. Production branch: `master`.
-3. Environment variables:
-   - **Production**: `NODE_VERSION=24`, `BASE=/jaipur/`, `SITE_URL=https://pixelcities.in/jaipur/`.
-   - **Preview**: `NODE_VERSION=24` only.
+3. Environment variables (one shared list is fine): `NODE_VERSION=24`, `BASE=/jaipur/`, `SITE_URL=https://pixelcities.in/jaipur/`. Only `master` builds use `BASE` (`vite.config.ts` checks `CF_PAGES_BRANCH`), so branch previews still build at the root.
 4. Save and deploy. The first build takes about 3 minutes; the map data and the painting are committed, so Python isn't needed.
 
 ### 3. Deploy the hub Worker

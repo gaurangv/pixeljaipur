@@ -5,7 +5,10 @@ import { defineConfig } from 'vitest/config';
  * Production is served at https://pixelcities.in/jaipur/ through the pixelcities router Worker,
  * so the Cloudflare Pages production build sets BASE=/jaipur/ (docs/launch.md).
  */
-const base = process.env.BASE ?? '/';
+// Cloudflare Pages sets CF_PAGES_BRANCH on every build: only the production branch uses BASE, so
+// one shared variable list works and branch previews stay at their own root.
+const preview = !!process.env.CF_PAGES_BRANCH && process.env.CF_PAGES_BRANCH !== 'master';
+const base = preview ? '/' : (process.env.BASE ?? '/');
 /*
  * Public URL for canonical / Open Graph tags in index.html (%VITE_SITE_URL%), and where a
  * production build opened straight on *.pages.dev sends the visitor (the guard in index.html).
