@@ -1,6 +1,7 @@
 /**
  * Sound button + "listen" toggle (pixel-styled HTML in ctx.overlay, no draw calls).
- * Listen mode puts `pj-listen` on <body>; audio.css hides pins, card, panels and credits.
+ * Listen mode puts `pj-listen` on <body>; audio.css hides pins, card, search, minimap, stories and
+ * credits, and keeps the clock and the zoom/rotate buttons.
  * Escape leaves listen mode.
  */
 
@@ -187,8 +188,8 @@ export class SoundUi {
     document.body.classList.toggle(LISTEN_CLASS, on);
     const b = this.listenBtn;
     b.setAttribute('aria-pressed', String(on));
-    b.setAttribute('aria-label', on ? 'Listen mode on: interface hidden (Esc to show it)' : 'Listen mode: hide the interface');
-    b.title = on ? 'Show interface (Esc)' : 'Listen: hide the interface';
+    b.setAttribute('aria-label', on ? 'Listen mode on: labels and panels hidden (Esc to show them)' : 'Listen mode: hide labels and panels');
+    b.title = on ? 'Show interface (Esc)' : 'Listen: hide labels and panels';
     // Listening without sound makes no sense: turn it on (this click is the user gesture).
     if (on && !this.soundOn) this.setSound(true, true);
     this.h.onListen?.(on);

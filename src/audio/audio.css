@@ -70,9 +70,13 @@
   }
 }
 
-/* ---- Listen mode: hide the interface, keep only these buttons (dimmed) ---- */
-body.pj-listen #pj-overlay > :not(.pj-sound),
+/* ---- Listen mode: hide the clutter (pins, card, search, minimap, stories, credits), keep the
+   clock, weather and zoom/rotate buttons so you can still steer, and the sound buttons (dimmed) ---- */
+body.pj-listen #pj-overlay > :not(.pj-sound):not(.pj-time):not(.pj-weather):not(.pj-nav),
 body.pj-listen .pj-card,
+body.pj-listen .pj-search,
+body.pj-listen .pj-minimap,
+body.pj-listen .pj-stories,
 body.pj-listen #credits {
   visibility: hidden !important;
 }
