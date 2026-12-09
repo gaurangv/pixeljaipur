@@ -1,27 +1,44 @@
-/* Painted-city toggle (paint-runtime). Colours: palette CSS variables (src/ui/theme.ts). */
+/* Pixel | Painted segmented control (paint-runtime). Colours: palette CSS variables (src/ui/theme.ts). */
 .pj-painted-toggle {
   position: fixed;
   top: 12px;
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
   pointer-events: auto;
-  padding: 6px 10px;
-  font: 700 12px/1 ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
-  color: var(--pj-outline);
-  background: var(--pj-lime-white);
   border: 2px solid var(--pj-outline);
   box-shadow: 3px 3px 0 var(--pj-outline);
-  cursor: pointer;
+  background: var(--pj-lime-white);
   z-index: 5;
 }
-.pj-painted-toggle:hover,
-.pj-painted-toggle:focus-visible {
+.pj-painted-toggle button {
+  min-width: 72px;
+  min-height: 32px;
+  padding: 6px 12px;
+  font: 700 12px/1 ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  color: var(--pj-outline);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.pj-painted-toggle button + button {
+  border-left: 2px solid var(--pj-outline);
+}
+.pj-painted-toggle button[aria-pressed='false']:hover,
+.pj-painted-toggle button:focus-visible {
   background: var(--pj-marigold);
   outline: none;
 }
-.pj-painted-toggle[aria-pressed='true'] {
+.pj-painted-toggle button[aria-pressed='true'] {
   background: var(--pj-terracotta-deep);
   color: var(--pj-lime-white);
+  cursor: default;
+}
+@media (max-width: 600px), (pointer: coarse) {
+  .pj-painted-toggle button {
+    min-width: 64px;
+    min-height: 44px;
+  }
 }
 @media (max-width: 600px) {
   .pj-painted-toggle {

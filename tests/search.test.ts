@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchEntries, type SearchEntry } from '../src/ui/search';
+import { browseEntries, searchEntries, type SearchEntry } from '../src/ui/search';
 
 const E: SearchEntry[] = [
   { label: 'Hawa Mahal', hint: 'हवा महल', x: 0, y: 0, placeId: 'hawa-mahal' },
@@ -20,5 +20,12 @@ describe('searchEntries', () => {
   });
   it('returns nothing for an empty query', () => {
     expect(searchEntries(E, '   ')).toEqual([]);
+  });
+});
+
+describe('browseEntries', () => {
+  it('lists every place once, A to Z, without streets', () => {
+    const list = browseEntries([...E, { label: 'amber road', x: 0, y: 0, placeId: 'badi-chaupar' }, { label: 'Albert Hall', x: 0, y: 0, placeId: 'albert-hall' }]);
+    expect(list.map((e) => e.label)).toEqual(['Albert Hall', 'Badi Chaupar', 'Hawa Mahal']);
   });
 });

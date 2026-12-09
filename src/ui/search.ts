@@ -32,6 +32,14 @@ export function searchEntries(entries: SearchEntry[], query: string, limit = 8):
   return scored.sort((a, b) => a.score - b.score).slice(0, limit).map((s) => s.e);
 }
 
+/** The browse list shown on focus with an empty box: every place / landmark (placeId), A to Z. */
+export function browseEntries(entries: SearchEntry[]): SearchEntry[] {
+  const seen = new Set<string>();
+  return entries
+    .filter((e) => e.placeId && !seen.has(e.placeId) && (seen.add(e.placeId), true))
+    .sort((a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }));
+}
+
 export class Search {
   readonly el: HTMLElement;
   private readonly input: HTMLInputElement;
@@ -49,7 +57,7 @@ export class Search {
     this.el.setAttribute('role', 'search');
     this.input = document.createElement('input');
     this.input.type = 'search';
-    this.input.placeholder = 'Search places & streets';
+    this.input.placeholder = 'Search landmarks & streets';
     this.input.setAttribute('aria-label', 'Search places and streets');
     this.input.setAttribute('aria-autocomplete', 'list');
     this.input.setAttribute('aria-controls', 'pj-search-results');
@@ -61,6 +69,12 @@ export class Search {
     parent.appendChild(this.el);
 
     this.input.addEventListener('input', () => this.update());
+    // Focus with an empty box: list every landmark to pick from; typing filters it.
+    this.input.addEventListener('focus', () => this.update());
+    this.input.addEventListener('blur', () => {
+      this.results = [];
+      this.render();
+    });
     this.input.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -68,11 +82,10 @@ export class Search {
         this.active = (this.active + (e.key === 'ArrowDown' ? 1 : -1) + this.results.length) % this.results.length;
         this.render();
       } else if (e.key === 'Enter') {
-        const pick = this.results[Math.max(0, this.active)];
+        const pick = this.results[this.active] ?? (this.input.value.trim() ? this.results[0] : undefined);
         if (pick) this.pick(pick);
       } else if (e.key === 'Escape') {
         this.input.value = '';
-        this.update();
         this.input.blur();
       }
       e.stopPropagation(); // don't trigger map keys (Q/E/+/-) while typing
@@ -80,8 +93,10 @@ export class Search {
   }
 
   private update(): void {
-    this.results = searchEntries(this.entries, this.input.value);
-    this.active = this.results.length ? 0 : -1;
+    const q = this.input.value.trim();
+    this.results = q ? searchEntries(this.entries, q) : browseEntries(this.entries);
+    // Browsing: nothing preselected until the arrows move; searching: the best match is.
+    this.active = q && this.results.length ? 0 : -1;
     this.render();
   }
 
@@ -108,6 +123,7 @@ export class Search {
       }),
     );
     this.list.hidden = !this.results.length;
+    (this.list.children[this.active] as HTMLElement | undefined)?.scrollIntoView?.({ block: 'nearest' });
   }
 
   private pick(r: SearchEntry): void {
