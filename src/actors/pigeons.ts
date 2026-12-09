@@ -39,47 +39,80 @@ const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const TAKE_OFF = 1.6; // s from ledge to circle
 const LAND = 3.0; // s from circle back to ledge
 
+/** A perch: data coords + height. */
+export interface Perch {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Any flock: where the birds sit, where they circle, and how wide / high. */
+export interface FlockSite {
+  /** reference point (scare clicks, sound) */
+  anchor: [number, number];
+  perches: Perch[];
+  /** circling centre (data coords) */
+  centre: [number, number];
+  /** circle radius range (m) and height range (absolute m) */
+  radius: [number, number];
+  height: [number, number];
+  /** seeds the flock's rng (with the world seed) */
+  key: string;
+}
+
+/** The Hawa Mahal flock: the exposed roof "shoulders" of each tier and the top terrace. */
+export function hawaSite(at: HawaMahalPlacement, rng: Rng, count = 36): FlockSite {
+  const th = (at.facingDeg * Math.PI) / 180;
+  const fx = Math.cos(th), fy = Math.sin(th); // local +z (out of the facade)
+  const tx = -fy, ty = fx; // local +x (along the facade)
+  const toData = (lx: number, lz: number): [number, number] => [at.anchor[0] + tx * lx + fx * lz, at.anchor[1] + ty * lx + fy * lz];
+  const spots: { x0: number; x1: number; y: number; z0: number; z1: number }[] = [];
+  const W = HAWA.tierWidths;
+  for (let t = 0; t < W.length; t++) {
+    const y = HAWA.plinthH + (t + 1) * HAWA.storeyH;
+    const zf = -t * HAWA.stepBack;
+    if (t === W.length - 1) spots.push({ x0: -W[t] / 2 + 0.4, x1: W[t] / 2 - 0.4, y, z0: zf - 2.5, z1: zf + 0.3 });
+    else {
+      const inner = W[t + 1] / 2 + 0.4, outer = W[t] / 2 - 0.3;
+      if (outer > inner) {
+        spots.push({ x0: inner, x1: outer, y, z0: zf - 1.6, z1: zf + 0.4 });
+        spots.push({ x0: -outer, x1: -inner, y, z0: zf - 1.6, z1: zf + 0.4 });
+      }
+    }
+  }
+  const perches: Perch[] = [];
+  for (let i = 0; i < count; i++) {
+    const sp = spots[i % spots.length];
+    const lx = sp.x0 + (sp.x1 - sp.x0) * rng();
+    const lz = sp.z0 + (sp.z1 - sp.z0) * rng();
+    const [x, y] = toData(lx, lz);
+    perches.push({ x, y, z: sp.y });
+  }
+  return { anchor: [at.anchor[0], at.anchor[1]], perches, centre: [at.anchor[0] + fx * 14, at.anchor[1] + fy * 14], radius: [6, 15], height: [15, 24], key: 'hawa' };
+}
+
 export class Flock {
   readonly birds: Pigeon[] = [];
   readonly rng: Rng;
-  /** centre of the circling (over the street in front of the facade) */
+  /** centre of the circling */
   readonly cx: number;
   readonly cy: number;
+  readonly at: { anchor: [number, number] };
 
-  constructor(readonly at: HawaMahalPlacement, opts: { seed?: number; count?: number } = {}) {
-    this.rng = mulberry32(hashString(`pigeons:${opts.seed ?? 1}`));
-    const th = (at.facingDeg * Math.PI) / 180;
-    const fx = Math.cos(th), fy = Math.sin(th); // local +z (out of the facade)
-    const tx = -fy, ty = fx; // local +x (along the facade)
-    this.cx = at.anchor[0] + fx * 14;
-    this.cy = at.anchor[1] + fy * 14;
-    const toData = (lx: number, lz: number): [number, number] => [at.anchor[0] + tx * lx + fx * lz, at.anchor[1] + ty * lx + fy * lz];
-
-    // Perches: the exposed "shoulders" of each tier's roof, and the top terrace.
-    const spots: { x0: number; x1: number; y: number; z0: number; z1: number }[] = [];
-    const W = HAWA.tierWidths;
-    for (let t = 0; t < W.length; t++) {
-      const y = HAWA.plinthH + (t + 1) * HAWA.storeyH;
-      const zf = -t * HAWA.stepBack;
-      if (t === W.length - 1) spots.push({ x0: -W[t] / 2 + 0.4, x1: W[t] / 2 - 0.4, y, z0: zf - 2.5, z1: zf + 0.3 });
-      else {
-        const inner = W[t + 1] / 2 + 0.4, outer = W[t] / 2 - 0.3;
-        if (outer > inner) {
-          spots.push({ x0: inner, x1: outer, y, z0: zf - 1.6, z1: zf + 0.4 });
-          spots.push({ x0: -outer, x1: -inner, y, z0: zf - 1.6, z1: zf + 0.4 });
-        }
-      }
-    }
-    const n = opts.count ?? 36;
-    for (let i = 0; i < n; i++) {
-      const sp = spots[i % spots.length];
-      const lx = sp.x0 + (sp.x1 - sp.x0) * this.rng();
-      const lz = sp.z0 + (sp.z1 - sp.z0) * this.rng();
-      const [px, py] = toData(lx, lz);
+  /** `at`: the Hawa Mahal placement (its classic flock) or any FlockSite (rooftop roosts). */
+  constructor(at: HawaMahalPlacement | FlockSite, opts: { seed?: number; count?: number } = {}) {
+    const given = 'perches' in at ? (at as FlockSite) : null;
+    this.rng = mulberry32(hashString(given ? `pigeons:${opts.seed ?? 1}:${given.key}` : `pigeons:${opts.seed ?? 1}`));
+    const site: FlockSite = given ?? hawaSite(at as HawaMahalPlacement, this.rng, opts.count ?? 36);
+    this.at = { anchor: site.anchor };
+    [this.cx, this.cy] = site.centre;
+    const [r0, r1] = site.radius;
+    const [h0, h1] = site.height;
+    for (const p of site.perches) {
       const face = this.rng() * Math.PI * 2;
       this.birds.push({
-        px, py, pz: sp.y, x: px, y: py, z: sp.y, hx: Math.cos(face), hy: Math.sin(face), mode: 0, t: 0, dur: 0,
-        radius: 6 + 9 * this.rng(), height: 15 + 9 * this.rng(), omega: 0.7 + 0.5 * this.rng(), phase: this.rng() * Math.PI * 2,
+        px: p.x, py: p.y, pz: p.z, x: p.x, y: p.y, z: p.z, hx: Math.cos(face), hy: Math.sin(face), mode: 0, t: 0, dur: 0,
+        radius: r0 + (r1 - r0) * this.rng(), height: h0 + (h1 - h0) * this.rng(), omega: 0.7 + 0.5 * this.rng(), phase: this.rng() * Math.PI * 2,
         flap: this.rng() * 10,
       });
     }
