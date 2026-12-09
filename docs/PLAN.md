@@ -65,11 +65,16 @@ pixeljaipur/
 - Every new asset gets a line in `public/assets/LICENSES.md`.
 - After visual changes, run the Playwright screenshot script and look at the PNG before calling the task done.
 
-## Status (2026-12-08)
+## Status (2026-12-09)
 
-All build work in Phases 0–4 is done and live: the pixel diorama, life (day cycle, weather, traffic, crowds, pigeons, recorded sound and music), the whole walled city with all hand-built landmarks, bazaar streets and a continuous traced wall, generator v2, Nahargarh on the ridge, Jal Mahal, the Amber Fort island with its jeep ride, tours, the history slider, postcards, and launch polish (About, OG card, mobile/a11y, licences, Cloudflare config, dusk video script). The AI-painted map mode (`?painted=1`) has painted vehicles and cows and a 2x level for close zoom.
+**Live at https://pixelcities.in/jaipur/** (Cloudflare Pages behind the `pixelcities.in` hub Worker; `gaurangv.github.io/pixeljaipur/` redirects there, keeping the view).
 
-Left, needing the user (see `docs/launch.md`; each is marked **needs user** in its checklist): buy the domain and connect Cloudflare Pages, send the isometriccities.com submission, post the dusk video, top up fal.ai (the account reports "Exhausted balance") so the people/pigeon sprites can be painted (`paint.ts --grid sprites --single --tiles person-0..7,pigeon-s,pigeon-f`, ~$0.48) and the 48 painted cells that fell back to a plain 2x enlargement can be AI-upscaled (`scripts/paint/hires.ts --yes`, ~$0.14), and check the FLUX.2/fal output licence. Next fixes are in the Backlog (feedback 2026-12-08).
+All build work in Phases 0–4 is done and live: the pixel diorama, life (day cycle, weather, traffic, crowds, pigeons, recorded sound and music), the whole walled city with all hand-built landmarks, bazaar streets and a continuous traced wall, generator v2, Nahargarh on the ridge, Jal Mahal, the Amber Fort island with its jeep ride, tours, the history slider, postcards, and launch polish. The feedback of 2026-12-08 is fixed (painted spill, reversed vehicles, Pixel/Painted switch, landmark dropdown, rooftop pigeon roosts and soaring cheels). The AI-painted mode (`?painted=1`) has painted vehicles, cows, people and pigeons, and a full 2x level.
+
+Left:
+- **Needs user:** post the dusk video (`npm run video`), check the social card at the new URL, check the FLUX.2/fal output licence.
+- **Paid, optional (~$0.15):** repaint the people walking away (k1–k3, painted from the front) and the cows' k6 (painted as a box). Until then they are skipped (`src/paint/spriteFixes.ts`). Details: `docs/decisions/feedback-1208.md`.
+- **Ideas:** Play mode in the Backlog, and the unbuilt rows of the idea menu.
 
 ## Phase 0 — Foundations (about 1 weekend)
 

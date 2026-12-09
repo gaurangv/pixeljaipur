@@ -99,6 +99,6 @@ How to make it later: a `?island=hawaMahal` mode (landmark only on a cropped bas
 - [x] Domain bought (pixelcities.in, Hostinger)
 - [x] Nameservers moved to Cloudflare, Pages project connected, hub Worker deployed (2026-12-09)
 - [ ] Social card checked
-- [ ] Sounds: merge `sound-assets` after the audition, then turn its LICENSES.md "Pending" line into per-file lines (the About panel switches its sound credit to ElevenLabs by itself)
+- [x] Sounds merged, with per-file ElevenLabs lines in LICENSES.md
 - [ ] Video recorded and posted
 - [x] isometriccities.com submission sent (2026-12-09)

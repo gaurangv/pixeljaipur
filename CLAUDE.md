@@ -11,6 +11,7 @@ A hand-built, living isometric pixel diorama of Jaipur's walled Pink City in thr
 | `npm run shots` | Headless screenshots to `tests/shots/` for every scale and rotation, plus a phone shot. Logs draw calls; fails over 150. Close-up: `-- --mpp 0.5 --rot 2 --q "zoom=6&x=25&y=147"` |
 | `npm run build` | Typecheck + production build to `dist/` |
 | `npm run size` | Gzipped initial-download budget (2 MB), after build; streamed city chunks are reported separately |
+| Deploy | Push `master` to gaurangv/pixeljaipur: Cloudflare Pages builds production for https://pixelcities.in/jaipur/ (base `/jaipur/` when `CF_PAGES_BRANCH=master`); other branches get previews at `<branch>.pixeljaipur.pages.dev`. The hub/router is `../pixelcities` (`npx wrangler deploy`). Check: `wrangler pages deployment list --project-name pixeljaipur`. Steps: `docs/launch.md` |
 | `npm run data` | Full data pipeline for the original slice (below) |
 | `npm run data:city` | Whole walled city: tiled fetches (~15 min, resumable), then `build_slice.py --slice walled` writes `data/build/walled/` (index, 256 m chunks, lanes, places, minimap). Raw city downloads are git-ignored (25 MB+) |
 | `npm run travel -- --gpu` | Phase 3 check: pans Chandpol -> Sanganeri Gate on the real GPU, reports the longest wait for chunks, chunk build ms and frame times (without `--gpu` it uses SwiftShader, ~2 s/frame, and fails the gap limit) |
