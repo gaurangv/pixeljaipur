@@ -213,11 +213,11 @@ Ideas to build later. Not scheduled yet; Phase 3 (the whole walled city) comes f
 
 ### Feedback 2026-12-08 (to fix next)
 
-1. ~~**Painted items beyond the boundary.**~~ Fixed 2026-12-08 (the painting is clipped to the walled boundary in `paintedLayer.ts`). Some painted pixels still show outside the city. Cause: tall painted things in a tile's backdrop region and spill at the outer tiles. Fix: clip the painted underlay to the walled boundary polygon projected to screen (`src/paint/paintedLayer.ts`) and/or drop pyramid cells outside it.
-2. **Some autos and scooters drive in reverse.** A few painted cells show the vehicle's back where its front should be (the painter guessed), and short lanes can flip the sim heading. Fix: find the wrong cells in the atlas by eye and repaint only those (small, needs a fal.ai top-up), and smooth the heading in `src/actors/render.ts` before picking a cell.
-3. **Painted / Pixel toggle.** Show both options as a two-button segmented control with the active one highlighted, instead of the single "Pixel city" button (`src/ui/paintedToggle.ts`).
-4. **Search dropdown of all landmarks.** When the search box is focused (or empty), list every landmark and place, filtered as you type (`src/ui/search.ts`).
-5. **More pigeons and birds.** Roosting flocks on rooftops across the city (seeded per chunk via `onChunk`), occasional flights, and kites/birds circling at dusk, tied to the existing pigeon sounds. Use the painted pigeon sprites in painted mode once they're painted.
+1. ~~**Painted items beyond the boundary.**~~ Fixed 2026-12-08, and the remaining strip above the north edges on 2026-12-09 (the painting is clipped to the walled boundary in `paintedLayer.ts`). Some painted pixels still show outside the city. Cause: tall painted things in a tile's backdrop region and spill at the outer tiles. Fix: clip the painted underlay to the walled boundary polygon projected to screen (`src/paint/paintedLayer.ts`) and/or drop pyramid cells outside it.
+2. ~~**Some autos and scooters drive in reverse.**~~ Fixed 2026-12-09 in code (lane direction chord, eased heading, backwards-painted cells skipped); a 44-cell repaint is listed in `docs/decisions/feedback-1208.md`. A few painted cells show the vehicle's back where its front should be (the painter guessed), and short lanes can flip the sim heading. Fix: find the wrong cells in the atlas by eye and repaint only those (small, needs a fal.ai top-up), and smooth the heading in `src/actors/render.ts` before picking a cell.
+3. ~~**Painted / Pixel toggle.**~~ Done 2026-12-09. Show both options as a two-button segmented control with the active one highlighted, instead of the single "Pixel city" button (`src/ui/paintedToggle.ts`).
+4. ~~**Search dropdown of all landmarks.**~~ Done 2026-12-09. When the search box is focused (or empty), list every landmark and place, filtered as you type (`src/ui/search.ts`).
+5. ~~**More pigeons and birds.**~~ Done 2026-12-09 (rooftop roosts, cheels; painted pigeon sprites still to paint). Roosting flocks on rooftops across the city (seeded per chunk via `onChunk`), occasional flights, and kites/birds circling at dusk, tied to the existing pigeon sounds. Use the painted pigeon sprites in painted mode once they're painted.
 
 ### AI-painted map mode
 

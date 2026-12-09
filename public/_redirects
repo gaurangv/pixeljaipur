@@ -1,4 +1,0 @@
-# Cloudflare Pages redirects (ignored by GitHub Pages).
-# Old GitHub Pages links (/pixeljaipur/#z/x/y/rot) keep working on the custom domain; the #view survives the redirect.
-/pixeljaipur      /   301
-/pixeljaipur/*    /:splat   301

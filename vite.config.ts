@@ -1,17 +1,18 @@
 import { defineConfig } from 'vitest/config';
 
 /*
- * Base path: GitHub Pages serves the site from /pixeljaipur/ (the Pages workflow sets PAGES=1).
- * Anywhere else (dev, Cloudflare Pages on a custom domain or *.pages.dev) it is the root `/`.
- * BASE=/sub/ overrides both.
+ * Base path: `/` by default (dev, Cloudflare branch previews at <branch>.pixeljaipur.pages.dev).
+ * Production is served at https://pixelcities.in/jaipur/ through the pixelcities router Worker,
+ * so the Cloudflare Pages production build sets BASE=/jaipur/ (docs/launch.md).
  */
-const base = process.env.BASE ?? (process.env.PAGES ? '/pixeljaipur/' : '/');
+const base = process.env.BASE ?? '/';
 /*
- * Public URL for canonical / Open Graph tags in index.html (%VITE_SITE_URL%). Defaults to the
- * GitHub Pages URL; a custom-domain deploy sets SITE_URL=https://pixeljaipur.com/ (docs/launch.md).
+ * Public URL for canonical / Open Graph tags in index.html (%VITE_SITE_URL%), and where a
+ * production build opened straight on *.pages.dev sends the visitor (the guard in index.html).
  */
-const site = process.env.SITE_URL ?? 'https://gaurangv.github.io/pixeljaipur/';
+const site = process.env.SITE_URL ?? 'https://pixelcities.in/jaipur/';
 process.env.VITE_SITE_URL = site.endsWith('/') ? site : site + '/';
+process.env.VITE_BASE = base;
 
 export default defineConfig({
   base,

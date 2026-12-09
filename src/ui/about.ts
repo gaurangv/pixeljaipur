@@ -7,7 +7,7 @@ import './launch.css';
  * stack. All text is set with textContent; links are static, open in a new tab.
  */
 
-export const SITE_URL = 'https://gaurangv.github.io/pixeljaipur/';
+export const SITE_URL = 'https://pixelcities.in/jaipur/';
 export const REPO_URL = 'https://github.com/gaurangv/pixeljaipur';
 
 type Part = string | { text: string; href: string };
